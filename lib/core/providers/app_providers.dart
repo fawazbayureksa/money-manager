@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +29,50 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 final backupServiceProvider = Provider<BackupService>((ref) {
   return BackupService(ref.watch(databaseProvider));
 });
+
+final autoBackupRunnerProvider = Provider<AutoBackupRunner>((ref) {
+  return AutoBackupRunner(ref);
+});
+
+/// Coordinates daily automatic backups and manual backup-to-folder runs
+/// while preventing concurrent writes.
+class AutoBackupRunner {
+  AutoBackupRunner(this._ref);
+
+  final Ref _ref;
+  bool _isRunning = false;
+
+  Future<File?> runIfDue() async {
+    final settings = _ref.read(settingsProvider);
+    if (!settings.autoBackupEnabled) return null;
+    if (!BackupService.isDueForDailyBackup(settings.lastAutoBackupAt)) {
+      return null;
+    }
+    try {
+      return await runNow();
+    } catch (_) {
+      // Background auto-backup should never interrupt app startup/resume.
+      return null;
+    }
+  }
+
+  Future<File?> runNow() async {
+    if (_isRunning) return null;
+    _isRunning = true;
+    try {
+      final settings = _ref.read(settingsProvider);
+      final file = await _ref.read(backupServiceProvider).exportDailyBackup(
+            folderPath: settings.autoBackupFolderPath,
+          );
+      await _ref.read(settingsProvider.notifier).setLastAutoBackupAt(
+            DateTime.now(),
+          );
+      return file;
+    } finally {
+      _isRunning = false;
+    }
+  }
+}
 
 final walletsProvider = StreamProvider<List<WalletWithBalance>>((ref) {
   return ref.watch(databaseProvider).walletDao.watchWalletsWithBalances();

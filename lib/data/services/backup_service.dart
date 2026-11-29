@@ -12,7 +12,8 @@ class BackupService {
 
   final AppDatabase db;
 
-  Future<File> exportToJsonFile() async {
+  /// Builds the formatted JSON backup payload for all local data.
+  Future<String> buildBackupJson() async {
     final walletsList = await db.select(db.wallets).get();
     final categoriesList = await db.select(db.categories).get();
     final billsList = await db.select(db.recurringBills).get();
@@ -76,11 +77,65 @@ class BackupService {
           .toList(),
     };
 
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<File> exportToJsonFile() async {
     final dir = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final file = File(p.join(dir.path, 'money_manager_backup_$timestamp.json'));
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    await file.writeAsString(await buildBackupJson());
     return file;
+  }
+
+  /// Resolves the default directory for automatic daily backups.
+  /// Prefers the platform Downloads directory when available, otherwise falls
+  /// back to an app-local `backups` folder.
+  Future<Directory> resolveDefaultBackupDirectory() async {
+    final downloads = await getDownloadsDirectory();
+    if (downloads != null) {
+      return Directory(p.join(downloads.path, 'RexxflowBackups'));
+    }
+    final docs = await getApplicationDocumentsDirectory();
+    return Directory(p.join(docs.path, 'backups'));
+  }
+
+  /// Writes a daily backup file (`money_manager_backup_YYYY-MM-DD.json`) to
+  /// [folderPath] (or the default backup directory when null/empty).
+  Future<File> exportDailyBackup({
+    String? folderPath,
+    DateTime? now,
+  }) async {
+    final targetDir = (folderPath != null && folderPath.isNotEmpty)
+        ? Directory(folderPath)
+        : await resolveDefaultBackupDirectory();
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+
+    final date = now ?? DateTime.now();
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    final file = File(p.join(targetDir.path, 'money_manager_backup_$y-$m-$d.json'));
+    await file.writeAsString(await buildBackupJson());
+    return file;
+  }
+
+  /// Returns true when no automatic backup has been recorded for today yet.
+  static bool isDueForDailyBackup(
+    DateTime? lastAutoBackupAt, {
+    DateTime? now,
+  }) {
+    if (lastAutoBackupAt == null) return true;
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    final lastDay = DateTime(
+      lastAutoBackupAt.year,
+      lastAutoBackupAt.month,
+      lastAutoBackupAt.day,
+    );
+    return lastDay.isBefore(today);
   }
 
   Future<void> restoreFromJsonString(String jsonStr) async {
