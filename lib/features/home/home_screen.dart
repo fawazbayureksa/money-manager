@@ -83,9 +83,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             )
                           : Text(
                               'Rexxflow',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w800),
                             ),
                     ),
@@ -128,16 +128,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     Text(
                       'Total Net Worth',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.mutedText,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.mutedText),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       CurrencyFormatter.format(netWorth, currency),
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
+                      style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 12),
@@ -154,8 +151,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           return InkWell(
                             onTap: () {
                               setState(() {
-                                _selectedWalletId =
-                                    selected ? null : item.wallet.id;
+                                _selectedWalletId = selected
+                                    ? null
+                                    : item.wallet.id;
                               });
                             },
                             borderRadius: BorderRadius.circular(14),
@@ -183,8 +181,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     size: 16,
                                     color: selected
                                         ? Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
+                                              .colorScheme
+                                              .onPrimary
                                         : wColor,
                                   ),
                                   const SizedBox(width: 6),
@@ -197,8 +195,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                           fontWeight: FontWeight.w600,
                                           color: selected
                                               ? Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimary
+                                                    .colorScheme
+                                                    .onPrimary
                                               : null,
                                         ),
                                   ),
@@ -242,9 +240,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             '${dueBills.length > 1 ? ' (+${dueBills.length - 1} more)' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -281,7 +277,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: StreamBuilder<PeriodSummary>(
                 stream: summaryStream,
                 builder: (context, snapshot) {
-                  final summary = snapshot.data ??
+                  final summary =
+                      snapshot.data ??
                       const PeriodSummary(incomeMinor: 0, expenseMinor: 0);
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -325,9 +322,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
                 child: Text(
                   'Activity',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -364,9 +360,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Tap + below to add one',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
+                            style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: colors.mutedText),
                           ),
                         ],
@@ -390,9 +384,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             padding: const EdgeInsets.only(left: 4, bottom: 6),
                             child: Text(
                               entry.label,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelMedium
+                              style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: colors.mutedText,
                                     fontWeight: FontWeight.w600,
@@ -402,9 +394,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Card(
                             child: Column(
                               children: [
-                                for (var i = 0;
-                                    i < entry.items.length;
-                                    i++) ...[
+                                for (
+                                  var i = 0;
+                                  i < entry.items.length;
+                                  i++
+                                ) ...[
                                   TransactionTile(
                                     detail: entry.items[i],
                                     currency: currency,
@@ -450,9 +444,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final label = AppDateUtils.dayGroupLabel(tx.transaction.transactionDate);
       map.putIfAbsent(label, () => []).add(tx);
     }
-    return map.entries
-        .map((e) => (label: e.key, items: e.value))
-        .toList();
+    return map.entries.map((e) => (label: e.key, items: e.value)).toList();
   }
 }
 
@@ -465,40 +457,124 @@ class _PeriodPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final label = switch (period) {
-      ReportPeriod.week => 'This Week',
-      ReportPeriod.month => 'This Month',
-      ReportPeriod.year => 'This Year',
-    };
+    final label = _labelFor(period);
 
     return PopupMenuButton<ReportPeriod>(
       initialValue: period,
       onSelected: onChanged,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: ReportPeriod.week, child: Text('This Week')),
-        PopupMenuItem(value: ReportPeriod.month, child: Text('This Month')),
-        PopupMenuItem(value: ReportPeriod.year, child: Text('This Year')),
+      offset: const Offset(0, 44),
+      elevation: 4,
+      color: colors.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colors.cardBorder),
+      ),
+      itemBuilder: (context) => [
+        _buildMenuItem(
+          context,
+          itemValue: ReportPeriod.week,
+          icon: Icons.view_week_rounded,
+        ),
+        _buildMenuItem(
+          context,
+          itemValue: ReportPeriod.month,
+          icon: Icons.calendar_month_rounded,
+        ),
+        _buildMenuItem(
+          context,
+          itemValue: ReportPeriod.year,
+          icon: Icons.calendar_today_rounded,
+        ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: colors.surfaceCard,
-          borderRadius: BorderRadius.circular(99),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: colors.cardBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: colors.transferSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(_iconFor(period), size: 9, color: colors.transfer),
+            ),
+            const SizedBox(width: 8),
             Text(
               label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: colors.mutedText,
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  String _labelFor(ReportPeriod value) => switch (value) {
+    ReportPeriod.week => 'This Week',
+    ReportPeriod.month => 'This Month',
+    ReportPeriod.year => 'This Year',
+  };
+
+  IconData _iconFor(ReportPeriod value) => switch (value) {
+    ReportPeriod.week => Icons.view_week_rounded,
+    ReportPeriod.month => Icons.calendar_month_rounded,
+    ReportPeriod.year => Icons.calendar_today_rounded,
+  };
+
+  PopupMenuItem<ReportPeriod> _buildMenuItem(
+    BuildContext context, {
+    required ReportPeriod itemValue,
+    required IconData icon,
+  }) {
+    final colors = context.appColors;
+    final selected = period == itemValue;
+    return PopupMenuItem<ReportPeriod>(
+      value: itemValue,
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: colors.transferSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 14, color: colors.transfer),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _labelFor(itemValue),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+          if (selected)
+            Icon(Icons.check_rounded, size: 18, color: colors.transfer),
+        ],
       ),
     );
   }
@@ -540,10 +616,8 @@ class _SummaryCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: accent,
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w600, color: accent),
               ),
             ],
           ),
@@ -552,9 +626,8 @@ class _SummaryCard extends StatelessWidget {
             amountText,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
         ],
       ),
