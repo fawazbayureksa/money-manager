@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' show Icons;
@@ -6,6 +8,7 @@ import 'package:money_manager/core/constants/app_constants.dart';
 import 'package:money_manager/core/utils/currency_formatter.dart';
 import 'package:money_manager/core/utils/date_utils.dart';
 import 'package:money_manager/data/database/app_database.dart';
+import 'package:money_manager/data/services/backup_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -137,5 +140,36 @@ void main() {
     expect(txs.first.transaction.recurringBillId, billId);
     expect(txs.first.transaction.amountMinor, 4500);
     expect(txs.first.transaction.txType, 'expense');
+  });
+
+  test('BackupService.isDueForDailyBackup checks calendar date', () {
+    final now = DateTime(2026, 11, 29, 10, 0);
+    expect(BackupService.isDueForDailyBackup(null, now: now), isTrue);
+    expect(
+      BackupService.isDueForDailyBackup(DateTime(2026, 11, 28, 23, 59), now: now),
+      isTrue,
+    );
+    expect(
+      BackupService.isDueForDailyBackup(DateTime(2026, 11, 29, 0, 1), now: now),
+      isFalse,
+    );
+  });
+
+  test('BackupService.exportDailyBackup writes valid JSON to specific folder', () async {
+    final tempDir = await Directory.systemTemp.createTemp('rexxflow_backup_test_');
+    addTearDown(() => tempDir.delete(recursive: true));
+
+    final backupService = BackupService(db);
+    final file = await backupService.exportDailyBackup(
+      folderPath: tempDir.path,
+      now: DateTime(2026, 11, 29, 11, 30),
+    );
+
+    expect(file.existsSync(), isTrue);
+    expect(file.path, endsWith('money_manager_backup_2026-11-29.json'));
+
+    final content = await file.readAsString();
+    expect(content, contains('"version": 1'));
+    expect(content, contains('"wallets"'));
   });
 }

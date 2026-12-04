@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -85,6 +86,56 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 20),
+          _SectionLabel(title: 'Routine Auto-Backup'),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.schedule_rounded),
+                  title: const Text('Daily Auto-Backup'),
+                  subtitle: Text(
+                    settings.autoBackupEnabled
+                        ? _lastBackupLabel(settings.lastAutoBackupAt)
+                        : 'Automatically save a daily JSON backup',
+                  ),
+                  value: settings.autoBackupEnabled,
+                  onChanged: (enabled) =>
+                      _toggleAutoBackup(context, ref, enabled),
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.folder_open_rounded),
+                  title: const Text('Backup Folder'),
+                  subtitle: Text(
+                    settings.autoBackupFolderPath ??
+                        'Default (Downloads / App Backups)',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: settings.autoBackupFolderPath != null
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          tooltip: 'Use default folder',
+                          onPressed: () {
+                            ref
+                                .read(settingsProvider.notifier)
+                                .setAutoBackupFolderPath(null);
+                          },
+                        )
+                      : const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickBackupFolder(context, ref),
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.save_alt_rounded),
+                  title: const Text('Back Up to Folder Now'),
+                  subtitle: const Text('Save today’s backup file immediately'),
+                  onTap: () => _runAutoBackupNow(context, ref),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 24),
           Center(
             child: Text(
@@ -97,6 +148,67 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  String _lastBackupLabel(DateTime? lastBackup) {
+    if (lastBackup == null) return 'Enabled • Pending first backup';
+    return 'Last backup: ${DateFormat('MMM d, yyyy • HH:mm').format(lastBackup)}';
+  }
+
+  Future<void> _toggleAutoBackup(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    await ref.read(settingsProvider.notifier).setAutoBackupEnabled(enabled);
+    if (!enabled) return;
+
+    final file = await ref.read(autoBackupRunnerProvider).runIfDue();
+    if (file != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Daily backup saved to ${file.path}')),
+      );
+    }
+  }
+
+  Future<void> _pickBackupFolder(BuildContext context, WidgetRef ref) async {
+    try {
+      final selectedDir = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Select Auto-Backup Folder',
+      );
+      if (selectedDir == null) return;
+      await ref
+          .read(settingsProvider.notifier)
+          .setAutoBackupFolderPath(selectedDir);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup folder set to $selectedDir')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not select folder: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _runAutoBackupNow(BuildContext context, WidgetRef ref) async {
+    try {
+      final file = await ref.read(autoBackupRunnerProvider).runNow();
+      if (file != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup saved to ${file.path}')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Auto-backup failed: $e')),
+        );
+      }
+    }
   }
 
   String _themeLabel(ThemeMode mode) {
