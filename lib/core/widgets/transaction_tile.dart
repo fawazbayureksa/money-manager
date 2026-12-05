@@ -11,11 +11,13 @@ class TransactionTile extends StatelessWidget {
     super.key,
     required this.detail,
     required this.currency,
+    this.hideAmount = false,
     this.onTap,
   });
 
   final TransactionDetail detail;
   final CurrencyPreset currency;
+  final bool hideAmount;
   final VoidCallback? onTap;
 
   @override
@@ -127,7 +129,7 @@ class TransactionTile extends StatelessWidget {
                     Icon(arrowIcon, size: 14, color: accentColor),
                     const SizedBox(width: 3),
                     Text(
-                      amountText,
+                      hideAmount ? '••••••' : amountText,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: accentColor,
                             fontWeight: FontWeight.w700,

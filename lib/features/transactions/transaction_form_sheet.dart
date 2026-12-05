@@ -489,44 +489,49 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       ),
                 ),
                 const SizedBox(height: 12),
-                ...wallets.map((item) {
-                  final w = item.wallet;
-                  final wColor = Color(w.colorValue);
-                  final isSelected = w.id == selectedId;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: isSelected ? wColor : colors.cardBorder,
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: wallets.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final item = wallets[index];
+                      final w = item.wallet;
+                      final wColor = Color(w.colorValue);
+                      final isSelected = w.id == selectedId;
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: isSelected ? wColor : colors.cardBorder,
+                          ),
                         ),
-                      ),
-                      tileColor: isSelected
-                          ? wColor.withValues(alpha: 0.08)
-                          : colors.surfaceCard,
-                      leading: CircleAvatar(
-                        backgroundColor: wColor.withValues(alpha: 0.14),
-                        child: Icon(
-                          appIconFromCode(w.iconCodePoint),
-                          color: wColor,
+                        tileColor: isSelected
+                            ? wColor.withValues(alpha: 0.08)
+                            : colors.surfaceCard,
+                        leading: CircleAvatar(
+                          backgroundColor: wColor.withValues(alpha: 0.14),
+                          child: Icon(
+                            appIconFromCode(w.iconCodePoint),
+                            color: wColor,
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        w.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        CurrencyFormatter.format(item.balanceMinor, currency),
-                        style: TextStyle(color: colors.mutedText),
-                      ),
-                      trailing: isSelected
-                          ? Icon(Icons.check_circle_rounded, color: wColor)
-                          : null,
-                      onTap: () => Navigator.pop(ctx, w.id),
-                    ),
-                  );
-                }),
+                        title: Text(
+                          w.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          CurrencyFormatter.format(item.balanceMinor, currency),
+                          style: TextStyle(color: colors.mutedText),
+                        ),
+                        trailing: isSelected
+                            ? Icon(Icons.check_circle_rounded, color: wColor)
+                            : null,
+                        onTap: () => Navigator.pop(ctx, w.id),
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
           ),

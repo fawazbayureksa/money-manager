@@ -24,6 +24,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int? _selectedWalletId;
   bool _searching = false;
   String _searchQuery = '';
+  bool _hideValues = false;
+
+  String _displayAmount(int amountMinor, CurrencyPreset currency) {
+    if (_hideValues) return '••••••';
+    return CurrencyFormatter.format(amountMinor, currency);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,14 +132,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Total Net Worth',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.mutedText),
+                    Row(
+                      children: [
+                        Text(
+                          'Total Net Worth',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.mutedText),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          icon: Icon(
+                            _hideValues
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 18,
+                            color: colors.mutedText,
+                          ),
+                          tooltip: _hideValues ? 'Show values' : 'Hide values',
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                          onPressed: () {
+                            setState(() => _hideValues = !_hideValues);
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      CurrencyFormatter.format(netWorth, currency),
+                      _displayAmount(netWorth, currency),
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
@@ -187,7 +217,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${item.wallet.name} • ${CurrencyFormatter.format(item.balanceMinor, currency)}',
+                                    '${item.wallet.name} • ${_displayAmount(item.balanceMinor, currency)}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelMedium
@@ -236,7 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            '${dueBills.first.bill.title} due • ${CurrencyFormatter.format(dueBills.first.bill.amountMinor, currency)}'
+                            '${dueBills.first.bill.title} due • ${_displayAmount(dueBills.first.bill.amountMinor, currency)}'
                             '${dueBills.length > 1 ? ' (+${dueBills.length - 1} more)' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -287,7 +317,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Expanded(
                           child: _SummaryCard(
                             label: 'Income',
-                            amountText: CurrencyFormatter.format(
+                            amountText: _displayAmount(
                               summary.incomeMinor,
                               currency,
                             ),
@@ -300,7 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         Expanded(
                           child: _SummaryCard(
                             label: 'Expense',
-                            amountText: CurrencyFormatter.format(
+                            amountText: _displayAmount(
                               summary.expenseMinor,
                               currency,
                             ),
@@ -402,6 +432,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   TransactionTile(
                                     detail: entry.items[i],
                                     currency: currency,
+                                    hideAmount: _hideValues,
                                     onTap: () {
                                       showModalBottomSheet<void>(
                                         context: context,
