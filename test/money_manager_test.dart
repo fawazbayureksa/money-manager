@@ -9,6 +9,8 @@ import 'package:money_manager/core/utils/currency_formatter.dart';
 import 'package:money_manager/core/utils/date_utils.dart';
 import 'package:money_manager/data/database/app_database.dart';
 import 'package:money_manager/data/services/backup_service.dart';
+import 'package:money_manager/data/services/settings_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late AppDatabase db;
@@ -171,5 +173,19 @@ void main() {
     final content = await file.readAsString();
     expect(content, contains('"version": 1'));
     expect(content, contains('"wallets"'));
+  });
+
+  test('SettingsNotifier persists appLockEnabled', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    final notifier = SettingsNotifier(prefs);
+    expect(notifier.state.appLockEnabled, isFalse);
+
+    await notifier.setAppLockEnabled(true);
+    expect(notifier.state.appLockEnabled, isTrue);
+
+    final reloaded = SettingsNotifier(prefs);
+    expect(reloaded.state.appLockEnabled, isTrue);
   });
 }

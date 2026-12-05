@@ -10,6 +10,7 @@ class AppSettings {
     required this.autoBackupEnabled,
     this.autoBackupFolderPath,
     this.lastAutoBackupAt,
+    this.appLockEnabled = false,
   });
 
   final String currencyCode;
@@ -17,6 +18,7 @@ class AppSettings {
   final bool autoBackupEnabled;
   final String? autoBackupFolderPath;
   final DateTime? lastAutoBackupAt;
+  final bool appLockEnabled;
 
   CurrencyPreset get currency => currencyPresetByCode(currencyCode);
 
@@ -27,6 +29,7 @@ class AppSettings {
     String? autoBackupFolderPath,
     bool clearAutoBackupFolderPath = false,
     DateTime? lastAutoBackupAt,
+    bool? appLockEnabled,
   }) {
     return AppSettings(
       currencyCode: currencyCode ?? this.currencyCode,
@@ -36,6 +39,7 @@ class AppSettings {
           ? null
           : (autoBackupFolderPath ?? this.autoBackupFolderPath),
       lastAutoBackupAt: lastAutoBackupAt ?? this.lastAutoBackupAt,
+      appLockEnabled: appLockEnabled ?? this.appLockEnabled,
     );
   }
 }
@@ -54,6 +58,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
             lastAutoBackupAt: _parseDateTime(
               _prefs.getString(_keyLastAutoBackupAt),
             ),
+            appLockEnabled: _prefs.getBool(_keyAppLockEnabled) ?? false,
           ),
         );
 
@@ -62,6 +67,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   static const _keyAutoBackupEnabled = 'auto_backup_enabled';
   static const _keyAutoBackupFolder = 'auto_backup_folder';
   static const _keyLastAutoBackupAt = 'last_auto_backup_at';
+  static const _keyAppLockEnabled = 'app_lock_enabled';
 
   final SharedPreferences _prefs;
 
@@ -101,5 +107,10 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
       timestamp.toIso8601String(),
     );
     state = state.copyWith(lastAutoBackupAt: timestamp);
+  }
+
+  Future<void> setAppLockEnabled(bool enabled) async {
+    await _prefs.setBool(_keyAppLockEnabled, enabled);
+    state = state.copyWith(appLockEnabled: enabled);
   }
 }
