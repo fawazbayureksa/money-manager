@@ -18,6 +18,12 @@ class WalletsScreen extends ConsumerStatefulWidget {
 
 class _WalletsScreenState extends ConsumerState<WalletsScreen> {
   bool _showArchived = false;
+  bool _hideValues = true;
+
+  String _displayAmount(int amountMinor, CurrencyPreset currency) {
+    if (_hideValues) return '••••••';
+    return CurrencyFormatter.format(amountMinor, currency);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,15 +78,39 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Total Net Worth',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      Row(
+                        children: [
+                          Text(
+                            'Total Net Worth',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: colors.mutedText,
+                                ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            icon: Icon(
+                              _hideValues
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
                               color: colors.mutedText,
                             ),
+                            tooltip: _hideValues ? 'Show values' : 'Hide values',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            onPressed: () {
+                              setState(() => _hideValues = !_hideValues);
+                            },
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        CurrencyFormatter.format(netWorth, currency),
+                        _displayAmount(netWorth, currency),
                         style: Theme.of(context)
                             .textTheme
                             .headlineMedium
@@ -101,6 +131,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
               ...items.map((item) => _WalletCard(
                     item: item,
                     currency: currency,
+                    hideValues: _hideValues,
                     onEdit: () => _openForm(context, existing: item),
                     onDeleteOrArchive: () => _confirmDeleteOrArchive(context, item),
                   )),
@@ -196,12 +227,14 @@ class _WalletCard extends StatelessWidget {
   const _WalletCard({
     required this.item,
     required this.currency,
+    required this.hideValues,
     required this.onEdit,
     required this.onDeleteOrArchive,
   });
 
   final WalletWithBalance item;
   final CurrencyPreset currency;
+  final bool hideValues;
   final VoidCallback onEdit;
   final VoidCallback onDeleteOrArchive;
 
@@ -280,10 +313,14 @@ class _WalletCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    CurrencyFormatter.format(item.balanceMinor, currency),
+                    hideValues
+                        ? '••••••'
+                        : CurrencyFormatter.format(item.balanceMinor, currency),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: item.balanceMinor < 0 ? colors.expense : null,
+                          color: !hideValues && item.balanceMinor < 0
+                              ? colors.expense
+                              : null,
                         ),
                   ),
                   IconButton(

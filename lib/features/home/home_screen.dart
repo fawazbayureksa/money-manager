@@ -24,7 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int? _selectedWalletId;
   bool _searching = false;
   String _searchQuery = '';
-  bool _hideValues = false;
+  bool _hideValues = true;
 
   String _displayAmount(int amountMinor, CurrencyPreset currency) {
     if (_hideValues) return '••••••';
