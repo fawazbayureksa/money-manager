@@ -188,4 +188,79 @@ void main() {
     final reloaded = SettingsNotifier(prefs);
     expect(reloaded.state.appLockEnabled, isTrue);
   });
+
+  test('BudgetDao tracks overall and category monthly limits and warnings', () async {
+    final wallets = await db.walletDao.watchWalletsWithBalances().first;
+    final walletId = wallets.first.wallet.id;
+    final expenseCats =
+        await db.categoryDao.watchCategories(categoryType: 'expense').first;
+    final foodCat = expenseCats.first;
+    final transportCat = expenseCats[1];
+
+    // Overall monthly limit: $100.00; Food limit: $50.00
+    await db.budgetDao.upsertBudget(amountMinor: 10000);
+    await db.budgetDao.upsertBudget(
+      categoryId: foodCat.id,
+      amountMinor: 5000,
+    );
+
+    // Log expenses in Dec 2026: $42.00 Food (84% -> warning), $65.00 Transport
+    // Total = $107.00 (107% -> exceeded)
+    await db.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'expense',
+        amountMinor: 4200,
+        walletId: walletId,
+        categoryId: Value(foodCat.id),
+        transactionDate: DateTime(2026, 12, 5),
+      ),
+    );
+    await db.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'expense',
+        amountMinor: 6500,
+        walletId: walletId,
+        categoryId: Value(transportCat.id),
+        transactionDate: DateTime(2026, 12, 6),
+      ),
+    );
+    // Transfer & previous month expense must not affect Dec 2026 budgets
+    await db.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'expense',
+        amountMinor: 9000,
+        walletId: walletId,
+        categoryId: Value(foodCat.id),
+        transactionDate: DateTime(2026, 11, 20),
+      ),
+    );
+
+    final decProgress = await db.budgetDao
+        .watchMonthlyBudgetProgress(DateTime(2026, 12, 1))
+        .first;
+    expect(decProgress.length, 2);
+
+    final overall = decProgress.firstWhere((b) => b.isOverall);
+    expect(overall.spentMinor, 10700);
+    expect(overall.isExceeded, isTrue);
+    expect(overall.isWarning, isFalse);
+
+    final food = decProgress.firstWhere((b) => b.category?.id == foodCat.id);
+    expect(food.spentMinor, 4200);
+    expect(food.isWarning, isTrue);
+    expect(food.isExceeded, isFalse);
+
+    // Upserting same category updates existing limit instead of duplicating
+    await db.budgetDao.upsertBudget(
+      categoryId: foodCat.id,
+      amountMinor: 10000,
+    );
+    final updated = await db.budgetDao
+        .watchMonthlyBudgetProgress(DateTime(2026, 12, 1))
+        .first;
+    expect(updated.length, 2);
+    final updatedFood = updated.firstWhere((b) => b.category?.id == foodCat.id);
+    expect(updatedFood.limitMinor, 10000);
+    expect(updatedFood.isWarning, isFalse);
+  });
 }

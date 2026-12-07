@@ -10,8 +10,10 @@ import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/widgets/app_segmented_tabs.dart';
 import '../../core/widgets/transaction_tile.dart';
+import '../../data/database/daos/budget_dao.dart';
 import '../../data/database/daos/report_dao.dart';
 import '../../data/database/daos/transaction_dao.dart';
+import '../budgets/budget_progress_section.dart';
 import '../transactions/transaction_form_sheet.dart';
 
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -43,6 +45,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       end: range.end,
       txType: _txType,
     );
+    final budgetStream = db.budgetDao.watchMonthlyBudgetProgress(_anchor);
     final txStream = db.transactionDao.watchTransactions(
       start: range.start,
       end: range.end,
@@ -352,6 +355,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 },
               ),
             ),
+
+            // Monthly Budgets (Expense mode)
+            if (_txType == 'expense')
+              SliverToBoxAdapter(
+                child: StreamBuilder<List<BudgetProgress>>(
+                  stream: budgetStream,
+                  builder: (context, snap) {
+                    return BudgetProgressSection(
+                      budgets: snap.data ?? [],
+                      currency: currency,
+                      title:
+                          'Monthly Budgets (${DateFormat('MMM yyyy').format(_anchor)})',
+                    );
+                  },
+                ),
+              ),
 
             // Bar Chart + Filtered Transactions
             StreamBuilder<List<TransactionDetail>>(
