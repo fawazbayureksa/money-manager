@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
+import 'data/services/notification_service.dart';
 import 'features/home/home_screen.dart';
 import 'features/recurring_bills/recurring_bills_screen.dart';
 import 'features/reports/reports_screen.dart';
@@ -38,6 +41,8 @@ class _AppShellState extends ConsumerState<AppShell>
   int _index = 0;
   bool _isLocked = false;
   bool _isAuthenticating = false;
+  StreamSubscription<void>? _openBillsSub;
+  StreamSubscription<NotificationActionFeedback>? _feedbackSub;
 
   @override
   void initState() {
@@ -46,14 +51,48 @@ class _AppShellState extends ConsumerState<AppShell>
     _isLocked = ref.read(settingsProvider).appLockEnabled;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(autoBackupRunnerProvider).runIfDue();
+      _initNotifications();
       if (_isLocked) {
         _unlock();
       }
     });
   }
 
+  Future<void> _initNotifications() async {
+    final notifier = ref.read(notificationServiceProvider);
+    await notifier.initialize();
+    if (!mounted) return;
+    if (notifier.consumePendingOpenBills()) {
+      setState(() => _index = 2);
+    }
+    _openBillsSub = notifier.onOpenBills.listen((_) {
+      if (mounted) {
+        setState(() => _index = 2);
+      }
+    });
+    _feedbackSub = notifier.onFeedback.listen((event) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(event.message)),
+      );
+    });
+    _syncReminders();
+  }
+
+  void _syncReminders() {
+    final bills = ref.read(activeBillsProvider).valueOrNull;
+    if (bills == null) return;
+    final settings = ref.read(settingsProvider);
+    ref.read(notificationServiceProvider).syncBillReminders(
+          bills: bills,
+          settings: settings,
+        );
+  }
+
   @override
   void dispose() {
+    _openBillsSub?.cancel();
+    _feedbackSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -103,6 +142,20 @@ class _AppShellState extends ConsumerState<AppShell>
       settingsProvider.select((s) => s.appLockEnabled),
     );
     final showLockOverlay = _isLocked && appLockEnabled;
+
+    ref.listen(activeBillsProvider, (_, _) => _syncReminders());
+    ref.listen(
+      settingsProvider.select(
+        (s) => (
+          s.billRemindersEnabled,
+          s.billReminderHour,
+          s.billReminderMinute,
+          s.billReminderDaysBefore,
+          s.currencyCode,
+        ),
+      ),
+      (_, _) => _syncReminders(),
+    );
 
     return Stack(
       children: [

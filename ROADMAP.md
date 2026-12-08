@@ -11,7 +11,7 @@ Daftar rencana pengembangan lanjutan berdasarkan kondisi codebase saat ini (tran
   - Atur batas pengeluaran bulanan per kategori (atau total bulanan).
   - Tampilkan progress bar dan indikator peringatan (misal 80% dan 100%) di Home & Reports.
 
-- [ ] **Local Notifications untuk Recurring Bills**
+- [x] **Local Notifications untuk Recurring Bills**
   - Integrasikan `flutter_local_notifications` agar tagihan yang akan jatuh tempo (`dueBillsProvider`) mengirim pengingat H-1 atau pada hari-H meski aplikasi tidak dibuka.
   - Tambahkan pengaturan toggle & waktu pengingat di `lib/features/settings/settings_screen.dart`.
 
