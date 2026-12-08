@@ -36,13 +36,19 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell>
     with WidgetsBindingObserver {
   int _index = 0;
+  bool _isLocked = false;
+  bool _isAuthenticating = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _isLocked = ref.read(settingsProvider).appLockEnabled;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(autoBackupRunnerProvider).runIfDue();
+      if (_isLocked) {
+        _unlock();
+      }
     });
   }
 
@@ -54,8 +60,31 @@ class _AppShellState extends ConsumerState<AppShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    final appLockEnabled = ref.read(settingsProvider).appLockEnabled;
+    if (state == AppLifecycleState.paused &&
+        appLockEnabled &&
+        !_isAuthenticating) {
+      setState(() => _isLocked = true);
+    } else if (state == AppLifecycleState.resumed) {
       ref.read(autoBackupRunnerProvider).runIfDue();
+      if (appLockEnabled && _isLocked && !_isAuthenticating) {
+        _unlock();
+      }
+    }
+  }
+
+  Future<void> _unlock() async {
+    if (_isAuthenticating) return;
+    setState(() => _isAuthenticating = true);
+    try {
+      final ok = await ref.read(biometricAuthServiceProvider).authenticate();
+      if (mounted && ok) {
+        setState(() => _isLocked = false);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isAuthenticating = false);
+      }
     }
   }
 
@@ -70,8 +99,14 @@ class _AppShellState extends ConsumerState<AppShell>
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final dueCount = ref.watch(dueBillsProvider).length;
+    final appLockEnabled = ref.watch(
+      settingsProvider.select((s) => s.appLockEnabled),
+    );
+    final showLockOverlay = _isLocked && appLockEnabled;
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       extendBody: true,
       body: IndexedStack(
         index: _index,
@@ -163,6 +198,74 @@ class _AppShellState extends ConsumerState<AppShell>
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+        ),
+        if (showLockOverlay)
+          _AppLockOverlay(
+            isAuthenticating: _isAuthenticating,
+            onUnlock: _unlock,
+          ),
+      ],
+    );
+  }
+}
+
+class _AppLockOverlay extends StatelessWidget {
+  const _AppLockOverlay({
+    required this.isAuthenticating,
+    required this.onUnlock,
+  });
+
+  final bool isAuthenticating;
+  final VoidCallback onUnlock;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'lib/assets/new-icon.png',
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Rexxflow is Locked',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Authenticate with Face ID, Touch ID, or device passcode to continue.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                FilledButton.icon(
+                  onPressed: isAuthenticating ? null : onUnlock,
+                  icon: const Icon(Icons.lock_open_rounded),
+                  label: Text(isAuthenticating ? 'Unlocking...' : 'Unlock'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

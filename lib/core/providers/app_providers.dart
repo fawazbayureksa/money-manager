@@ -7,6 +7,7 @@ import '../../data/database/app_database.dart';
 import '../../data/database/daos/bill_dao.dart';
 import '../../data/database/daos/wallet_dao.dart';
 import '../../data/services/backup_service.dart';
+import '../../data/services/biometric_auth_service.dart';
 import '../../data/services/settings_service.dart';
 import '../utils/date_utils.dart';
 
@@ -28,6 +29,10 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final backupServiceProvider = Provider<BackupService>((ref) {
   return BackupService(ref.watch(databaseProvider));
+});
+
+final biometricAuthServiceProvider = Provider<BiometricAuthService>((ref) {
+  return BiometricAuthService();
 });
 
 final autoBackupRunnerProvider = Provider<AutoBackupRunner>((ref) {

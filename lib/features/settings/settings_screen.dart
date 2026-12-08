@@ -50,6 +50,19 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
+          _SectionLabel(title: 'Security'),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.fingerprint_rounded),
+              title: const Text('App Lock'),
+              subtitle: const Text(
+                'Require Face ID, Touch ID, or passcode on launch',
+              ),
+              value: settings.appLockEnabled,
+              onChanged: (enabled) => _toggleAppLock(context, ref, enabled),
+            ),
+          ),
+          const SizedBox(height: 20),
           _SectionLabel(title: 'Data & Categories'),
           Card(
             child: Column(
@@ -153,6 +166,39 @@ class SettingsScreen extends ConsumerWidget {
   String _lastBackupLabel(DateTime? lastBackup) {
     if (lastBackup == null) return 'Enabled • Pending first backup';
     return 'Last backup: ${DateFormat('MMM d, yyyy • HH:mm').format(lastBackup)}';
+  }
+
+  Future<void> _toggleAppLock(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final auth = ref.read(biometricAuthServiceProvider);
+    if (enabled) {
+      final supported = await auth.isDeviceSupported();
+      if (!supported) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Biometric or device passcode is not set up on this device.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      final verified = await auth.authenticate(
+        reason: 'Verify your identity to enable App Lock',
+      );
+      if (!verified) return;
+    } else {
+      final verified = await auth.authenticate(
+        reason: 'Verify your identity to disable App Lock',
+      );
+      if (!verified) return;
+    }
+    await ref.read(settingsProvider.notifier).setAppLockEnabled(enabled);
   }
 
   Future<void> _toggleAutoBackup(
