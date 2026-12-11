@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter/material.dart' show Icons;
 
 import 'daos/bill_dao.dart';
+import 'daos/budget_dao.dart';
 import 'daos/category_dao.dart';
 import 'daos/report_dao.dart';
 import 'daos/transaction_dao.dart';
@@ -12,8 +13,8 @@ import 'tables.dart';
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Wallets, Categories, RecurringBills, Transactions],
-  daos: [WalletDao, CategoryDao, TransactionDao, BillDao, ReportDao],
+  tables: [Wallets, Categories, RecurringBills, Transactions, Budgets],
+  daos: [WalletDao, CategoryDao, TransactionDao, BillDao, ReportDao, BudgetDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -21,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'money_manager_db');
@@ -33,6 +34,11 @@ class AppDatabase extends _$AppDatabase {
       onCreate: (m) async {
         await m.createAll();
         await _seedDefaults();
+      },
+      onUpgrade: (m, from, to) async {
+        if (from < 2) {
+          await m.createTable(budgets);
+        }
       },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');

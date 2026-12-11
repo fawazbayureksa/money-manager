@@ -6,7 +6,7 @@ Daftar rencana pengembangan lanjutan berdasarkan kondisi codebase saat ini (tran
 
 ## 1. Fitur Inti Baru (High Impact)
 
-- [ ] **Category & Monthly Budgeting**
+- [x] **Category & Monthly Budgeting**
   - Tambahkan tabel `Budgets` di `lib/data/database/tables.dart` serta DAO & provider terkait.
   - Atur batas pengeluaran bulanan per kategori (atau total bulanan).
   - Tampilkan progress bar dan indikator peringatan (misal 80% dan 100%) di Home & Reports.

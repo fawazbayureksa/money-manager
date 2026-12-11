@@ -18,6 +18,7 @@ class BackupService {
     final categoriesList = await db.select(db.categories).get();
     final billsList = await db.select(db.recurringBills).get();
     final txList = await db.select(db.transactions).get();
+    final budgetsList = await db.select(db.budgets).get();
 
     final payload = {
       'version': 1,
@@ -73,6 +74,15 @@ class BackupService {
                 'note': t.note,
                 'transactionDate': t.transactionDate.toIso8601String(),
                 'createdAt': t.createdAt.toIso8601String(),
+              })
+          .toList(),
+      'budgets': budgetsList
+          .map((b) => {
+                'id': b.id,
+                'categoryId': b.categoryId,
+                'amountMinor': b.amountMinor,
+                'createdAt': b.createdAt.toIso8601String(),
+                'updatedAt': b.updatedAt.toIso8601String(),
               })
           .toList(),
     };
@@ -151,10 +161,13 @@ class BackupService {
         (decoded['recurringBills'] as List).cast<Map<String, dynamic>>();
     final txJson =
         (decoded['transactions'] as List).cast<Map<String, dynamic>>();
+    final budgetsJson =
+        ((decoded['budgets'] as List?) ?? const []).cast<Map<String, dynamic>>();
 
     await db.transaction(() async {
       await db.delete(db.transactions).go();
       await db.delete(db.recurringBills).go();
+      await db.delete(db.budgets).go();
       await db.delete(db.categories).go();
       await db.delete(db.wallets).go();
 
@@ -219,6 +232,18 @@ class BackupService {
                 note: Value(t['note'] as String),
                 transactionDate: DateTime.parse(t['transactionDate'] as String),
                 createdAt: Value(DateTime.parse(t['createdAt'] as String)),
+              ),
+            );
+      }
+
+      for (final b in budgetsJson) {
+        await db.into(db.budgets).insert(
+              BudgetsCompanion.insert(
+                id: Value(b['id'] as int),
+                categoryId: Value(b['categoryId'] as int?),
+                amountMinor: b['amountMinor'] as int,
+                createdAt: Value(DateTime.parse(b['createdAt'] as String)),
+                updatedAt: Value(DateTime.parse(b['updatedAt'] as String)),
               ),
             );
       }

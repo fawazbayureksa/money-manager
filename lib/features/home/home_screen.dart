@@ -9,6 +9,7 @@ import '../../core/utils/date_utils.dart';
 import '../../core/widgets/transaction_tile.dart';
 import '../../data/database/daos/report_dao.dart';
 import '../../data/database/daos/transaction_dao.dart';
+import '../budgets/budget_progress_section.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/transaction_form_sheet.dart';
 
@@ -38,6 +39,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final netWorth = ref.watch(totalNetWorthProvider);
     final wallets = ref.watch(walletsProvider).valueOrNull ?? [];
     final dueBills = ref.watch(dueBillsProvider);
+    final budgets = ref.watch(currentMonthBudgetsProvider).valueOrNull ?? [];
 
     final range = AppDateUtils.periodRange(_period, DateTime.now());
     final db = ref.watch(databaseProvider);
@@ -343,6 +345,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   );
                 },
+              ),
+            ),
+
+            // Monthly Budgets
+            SliverToBoxAdapter(
+              child: BudgetProgressSection(
+                budgets: budgets,
+                currency: currency,
+                hideValues: _hideValues,
               ),
             ),
 

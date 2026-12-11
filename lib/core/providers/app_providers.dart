@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/database/app_database.dart';
 import '../../data/database/daos/bill_dao.dart';
+import '../../data/database/daos/budget_dao.dart';
 import '../../data/database/daos/wallet_dao.dart';
 import '../../data/services/backup_service.dart';
 import '../../data/services/biometric_auth_service.dart';
@@ -125,4 +126,9 @@ final dueBillsProvider = Provider<List<RecurringBillDetail>>((ref) {
   return active
       .where((b) => !b.bill.nextDueDate.isAfter(todayEnd))
       .toList();
+});
+
+final currentMonthBudgetsProvider = StreamProvider<List<BudgetProgress>>((ref) {
+  final now = DateTime.now();
+  return ref.watch(databaseProvider).budgetDao.watchMonthlyBudgetProgress(now);
 });
