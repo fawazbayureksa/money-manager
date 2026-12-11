@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/services/backup_service.dart';
 import '../categories/categories_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -386,6 +388,49 @@ class SettingsScreen extends ConsumerWidget {
     await ref.read(settingsProvider.notifier).setAppLockEnabled(enabled);
   }
 
+  Future<bool> _ensureBackupStoragePermission(
+    BuildContext context, {
+    String? folderPath,
+    bool requireAlways = false,
+  }) async {
+    final needsPermission =
+        requireAlways || (folderPath != null && folderPath.isNotEmpty);
+    if (!needsPermission) return true;
+    if (await BackupService.hasStoragePermission()) return true;
+    if (!context.mounted) return false;
+
+    final shouldRequest = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Storage Access Required'),
+        content: const Text(
+          'To save backup files to your selected folder, please allow file storage access.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Allow Access'),
+          ),
+        ],
+      ),
+    );
+    if (shouldRequest != true) return false;
+
+    final granted = await BackupService.requestStoragePermission();
+    if (!granted && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Storage permission is required to save to that folder.'),
+        ),
+      );
+    }
+    return granted;
+  }
+
   Future<void> _toggleAutoBackup(
     BuildContext context,
     WidgetRef ref,
@@ -393,6 +438,15 @@ class SettingsScreen extends ConsumerWidget {
   ) async {
     await ref.read(settingsProvider.notifier).setAutoBackupEnabled(enabled);
     if (!enabled) return;
+
+    final folderPath = ref.read(settingsProvider).autoBackupFolderPath;
+    if (context.mounted) {
+      final hasAccess = await _ensureBackupStoragePermission(
+        context,
+        folderPath: folderPath,
+      );
+      if (!hasAccess) return;
+    }
 
     final file = await ref.read(autoBackupRunnerProvider).runIfDue();
     if (file != null && context.mounted) {
@@ -404,6 +458,12 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<void> _pickBackupFolder(BuildContext context, WidgetRef ref) async {
     try {
+      final hasAccess = await _ensureBackupStoragePermission(
+        context,
+        requireAlways: true,
+      );
+      if (!hasAccess) return;
+
       final selectedDir = await FilePicker.platform.getDirectoryPath(
         dialogTitle: 'Select Auto-Backup Folder',
       );
@@ -426,12 +486,81 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _runAutoBackupNow(BuildContext context, WidgetRef ref) async {
+    final folderPath = ref.read(settingsProvider).autoBackupFolderPath;
     try {
+      final hasAccess = await _ensureBackupStoragePermission(
+        context,
+        folderPath: folderPath,
+      );
+      if (!hasAccess) return;
+
       final file = await ref.read(autoBackupRunnerProvider).runNow();
       if (file != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Backup saved to ${file.path}')),
         );
+      }
+    } on FileSystemException catch (e) {
+      if (!context.mounted) return;
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cannot Write to Folder'),
+          content: Text(
+            'Unable to write to the selected folder (${e.osError?.message ?? e.message}).\n\n'
+            'You can save the backup using the system file picker or switch to the app\'s built-in backup folder.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'cancel'),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'default'),
+              child: const Text('Use Default Folder'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'save_as'),
+              child: const Text('Save Manually'),
+            ),
+          ],
+        ),
+      );
+
+      if (!context.mounted) return;
+      if (action == 'default') {
+        await ref
+            .read(settingsProvider.notifier)
+            .setAutoBackupFolderPath(null);
+        final file = await ref.read(autoBackupRunnerProvider).runNow();
+        if (file != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Backup saved to ${file.path}')),
+          );
+        }
+      } else if (action == 'save_as') {
+        final now = DateTime.now();
+        final y = now.year.toString().padLeft(4, '0');
+        final m = now.month.toString().padLeft(2, '0');
+        final d = now.day.toString().padLeft(2, '0');
+        final jsonStr = await ref.read(backupServiceProvider).buildBackupJson();
+        final savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: 'Save Backup (JSON)',
+          fileName: 'money_manager_backup_$y-$m-$d.json',
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          bytes: Uint8List.fromList(utf8.encode(jsonStr)),
+        );
+        if (savedPath != null && context.mounted) {
+          await ref
+              .read(settingsProvider.notifier)
+              .setLastAutoBackupAt(DateTime.now());
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Backup saved successfully')),
+            );
+          }
+        }
       }
     } catch (e) {
       if (context.mounted) {

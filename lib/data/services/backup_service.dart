@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../database/app_database.dart';
 
@@ -98,6 +99,35 @@ class BackupService {
     return file;
   }
 
+  /// Returns true when the app has permission to write to user-selected
+  /// external storage folders.
+  static Future<bool> hasStoragePermission() async {
+    if (!Platform.isAndroid) return true;
+    final manageStatus = await Permission.manageExternalStorage.status;
+    if (manageStatus.isGranted) return true;
+    // On Android 10 and below (API < 30), manageExternalStorage is restricted;
+    // fall back to legacy storage permission.
+    if (manageStatus.isRestricted) {
+      return Permission.storage.isGranted;
+    }
+    return false;
+  }
+
+  /// Requests permission to write to user-selected external storage folders.
+  static Future<bool> requestStoragePermission() async {
+    if (!Platform.isAndroid) return true;
+    final manageStatus = await Permission.manageExternalStorage.status;
+    if (manageStatus.isGranted) return true;
+
+    if (manageStatus.isRestricted) {
+      final storageStatus = await Permission.storage.request();
+      return storageStatus.isGranted;
+    }
+
+    final requested = await Permission.manageExternalStorage.request();
+    return requested.isGranted;
+  }
+
   /// Resolves the default directory for automatic daily backups.
   /// Prefers the platform Downloads directory when available, otherwise falls
   /// back to an app-local `backups` folder.
@@ -110,26 +140,58 @@ class BackupService {
     return Directory(p.join(docs.path, 'backups'));
   }
 
+  Future<File> _writeBackupToDirectory(
+    Directory targetDir,
+    String fileName,
+    String jsonContent,
+  ) async {
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+    final file = File(p.join(targetDir.path, fileName));
+    await file.writeAsString(jsonContent);
+    return file;
+  }
+
   /// Writes a daily backup file (`money_manager_backup_YYYY-MM-DD.json`) to
   /// [folderPath] (or the default backup directory when null/empty).
   Future<File> exportDailyBackup({
     String? folderPath,
     DateTime? now,
   }) async {
-    final targetDir = (folderPath != null && folderPath.isNotEmpty)
-        ? Directory(folderPath)
-        : await resolveDefaultBackupDirectory();
-    if (!await targetDir.exists()) {
-      await targetDir.create(recursive: true);
+    final hasCustomFolder = folderPath != null && folderPath.isNotEmpty;
+    if (hasCustomFolder && Platform.isAndroid) {
+      final granted = await hasStoragePermission();
+      if (!granted) {
+        throw const FileSystemException(
+          'Storage access permission is required to save backups to this folder.',
+        );
+      }
     }
 
     final date = now ?? DateTime.now();
     final y = date.year.toString().padLeft(4, '0');
     final m = date.month.toString().padLeft(2, '0');
     final d = date.day.toString().padLeft(2, '0');
-    final file = File(p.join(targetDir.path, 'money_manager_backup_$y-$m-$d.json'));
-    await file.writeAsString(await buildBackupJson());
-    return file;
+    final fileName = 'money_manager_backup_$y-$m-$d.json';
+    final jsonContent = await buildBackupJson();
+
+    if (hasCustomFolder) {
+      return _writeBackupToDirectory(
+        Directory(folderPath),
+        fileName,
+        jsonContent,
+      );
+    }
+
+    final defaultDir = await resolveDefaultBackupDirectory();
+    try {
+      return await _writeBackupToDirectory(defaultDir, fileName, jsonContent);
+    } on FileSystemException {
+      final docs = await getApplicationDocumentsDirectory();
+      final fallbackDir = Directory(p.join(docs.path, 'backups'));
+      return _writeBackupToDirectory(fallbackDir, fileName, jsonContent);
+    }
   }
 
   /// Returns true when no automatic backup has been recorded for today yet.
