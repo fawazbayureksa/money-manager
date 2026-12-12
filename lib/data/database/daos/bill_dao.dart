@@ -64,6 +64,11 @@ class BillDao extends DatabaseAccessor<AppDatabase> with _$BillDaoMixin {
     return (delete(recurringBills)..where((b) => b.id.equals(billId))).go();
   }
 
+  Future<RecurringBill?> getBillById(int billId) {
+    return (select(recurringBills)..where((b) => b.id.equals(billId)))
+        .getSingleOrNull();
+  }
+
   /// Atomically logs an Expense transaction for [bill] and advances [nextDueDate].
   Future<void> markAsPaid(
     RecurringBill bill, {

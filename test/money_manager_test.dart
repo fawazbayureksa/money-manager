@@ -9,6 +9,7 @@ import 'package:money_manager/core/utils/currency_formatter.dart';
 import 'package:money_manager/core/utils/date_utils.dart';
 import 'package:money_manager/data/database/app_database.dart';
 import 'package:money_manager/data/services/backup_service.dart';
+import 'package:money_manager/data/services/notification_service.dart';
 import 'package:money_manager/data/services/settings_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -262,5 +263,59 @@ void main() {
     final updatedFood = updated.firstWhere((b) => b.category?.id == foodCat.id);
     expect(updatedFood.limitMinor, 10000);
     expect(updatedFood.isWarning, isFalse);
+  });
+
+  test('NotificationService computes reminder schedule and parses payload', () {
+    final dueDate = DateTime(2026, 12, 15);
+    final scheduled = NotificationService.computeReminderDateTime(
+      nextDueDate: dueDate,
+      daysBefore: 1,
+      hour: 9,
+      minute: 30,
+      now: DateTime(2026, 12, 10, 8, 0),
+    );
+    expect(scheduled, DateTime(2026, 12, 14, 9, 30));
+
+    // Past due-date reminder still schedules today if today's time is in future
+    final fallbackToday = NotificationService.computeReminderDateTime(
+      nextDueDate: DateTime(2026, 12, 10),
+      daysBefore: 1,
+      hour: 18,
+      minute: 0,
+      now: DateTime(2026, 12, 10, 10, 0),
+    );
+    expect(fallbackToday, DateTime(2026, 12, 10, 18, 0));
+
+    const payload = BillNotificationPayload(
+      billId: 42,
+      title: 'Internet',
+      amountText: '\$49.99',
+    );
+    final parsed = BillNotificationPayload.tryParse(payload.toJson());
+    expect(parsed?.billId, 42);
+    expect(parsed?.title, 'Internet');
+    expect(parsed?.amountText, '\$49.99');
+    expect(parsed?.isTest, isFalse);
+  });
+
+  test('SettingsNotifier persists bill reminder preferences', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    final notifier = SettingsNotifier(prefs);
+    expect(notifier.state.billRemindersEnabled, isFalse);
+    expect(notifier.state.billReminderHour, 9);
+    expect(notifier.state.billReminderMinute, 0);
+    expect(notifier.state.billReminderDaysBefore, 1);
+
+    await notifier.setBillRemindersEnabled(true);
+    await notifier.setBillReminderTime(19, 45);
+    await notifier.setBillReminderDaysBefore(3);
+
+    final reloaded = SettingsNotifier(prefs);
+    expect(reloaded.state.billRemindersEnabled, isTrue);
+    expect(reloaded.state.billReminderHour, 19);
+    expect(reloaded.state.billReminderMinute, 45);
+    expect(reloaded.state.billReminderDaysBefore, 3);
   });
 }

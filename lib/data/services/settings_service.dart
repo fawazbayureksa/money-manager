@@ -11,6 +11,10 @@ class AppSettings {
     this.autoBackupFolderPath,
     this.lastAutoBackupAt,
     this.appLockEnabled = false,
+    this.billRemindersEnabled = false,
+    this.billReminderHour = 9,
+    this.billReminderMinute = 0,
+    this.billReminderDaysBefore = 1,
   });
 
   final String currencyCode;
@@ -19,6 +23,10 @@ class AppSettings {
   final String? autoBackupFolderPath;
   final DateTime? lastAutoBackupAt;
   final bool appLockEnabled;
+  final bool billRemindersEnabled;
+  final int billReminderHour;
+  final int billReminderMinute;
+  final int billReminderDaysBefore;
 
   CurrencyPreset get currency => currencyPresetByCode(currencyCode);
 
@@ -30,6 +38,10 @@ class AppSettings {
     bool clearAutoBackupFolderPath = false,
     DateTime? lastAutoBackupAt,
     bool? appLockEnabled,
+    bool? billRemindersEnabled,
+    int? billReminderHour,
+    int? billReminderMinute,
+    int? billReminderDaysBefore,
   }) {
     return AppSettings(
       currencyCode: currencyCode ?? this.currencyCode,
@@ -40,6 +52,11 @@ class AppSettings {
           : (autoBackupFolderPath ?? this.autoBackupFolderPath),
       lastAutoBackupAt: lastAutoBackupAt ?? this.lastAutoBackupAt,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
+      billRemindersEnabled: billRemindersEnabled ?? this.billRemindersEnabled,
+      billReminderHour: billReminderHour ?? this.billReminderHour,
+      billReminderMinute: billReminderMinute ?? this.billReminderMinute,
+      billReminderDaysBefore:
+          billReminderDaysBefore ?? this.billReminderDaysBefore,
     );
   }
 }
@@ -59,6 +76,12 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
               _prefs.getString(_keyLastAutoBackupAt),
             ),
             appLockEnabled: _prefs.getBool(_keyAppLockEnabled) ?? false,
+            billRemindersEnabled:
+                _prefs.getBool(_keyBillRemindersEnabled) ?? false,
+            billReminderHour: _prefs.getInt(_keyBillReminderHour) ?? 9,
+            billReminderMinute: _prefs.getInt(_keyBillReminderMinute) ?? 0,
+            billReminderDaysBefore:
+                _prefs.getInt(_keyBillReminderDaysBefore) ?? 1,
           ),
         );
 
@@ -68,6 +91,10 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   static const _keyAutoBackupFolder = 'auto_backup_folder';
   static const _keyLastAutoBackupAt = 'last_auto_backup_at';
   static const _keyAppLockEnabled = 'app_lock_enabled';
+  static const _keyBillRemindersEnabled = 'bill_reminders_enabled';
+  static const _keyBillReminderHour = 'bill_reminder_hour';
+  static const _keyBillReminderMinute = 'bill_reminder_minute';
+  static const _keyBillReminderDaysBefore = 'bill_reminder_days_before';
 
   final SharedPreferences _prefs;
 
@@ -112,5 +139,24 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   Future<void> setAppLockEnabled(bool enabled) async {
     await _prefs.setBool(_keyAppLockEnabled, enabled);
     state = state.copyWith(appLockEnabled: enabled);
+  }
+
+  Future<void> setBillRemindersEnabled(bool enabled) async {
+    await _prefs.setBool(_keyBillRemindersEnabled, enabled);
+    state = state.copyWith(billRemindersEnabled: enabled);
+  }
+
+  Future<void> setBillReminderTime(int hour, int minute) async {
+    await _prefs.setInt(_keyBillReminderHour, hour);
+    await _prefs.setInt(_keyBillReminderMinute, minute);
+    state = state.copyWith(
+      billReminderHour: hour,
+      billReminderMinute: minute,
+    );
+  }
+
+  Future<void> setBillReminderDaysBefore(int days) async {
+    await _prefs.setInt(_keyBillReminderDaysBefore, days);
+    state = state.copyWith(billReminderDaysBefore: days);
   }
 }

@@ -63,6 +63,65 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
+          _SectionLabel(title: 'Bill Reminders'),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Interactive Bill Reminders'),
+                  subtitle: const Text(
+                    'Pay or snooze due bills right from notifications',
+                  ),
+                  value: settings.billRemindersEnabled,
+                  onChanged: (enabled) =>
+                      _toggleBillReminders(context, ref, enabled),
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.access_time_rounded),
+                  title: const Text('Reminder Time'),
+                  subtitle: Text(
+                    _formatReminderTime(
+                      settings.billReminderHour,
+                      settings.billReminderMinute,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickReminderTime(
+                    context,
+                    ref,
+                    settings.billReminderHour,
+                    settings.billReminderMinute,
+                  ),
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.event_available_outlined),
+                  title: const Text('Notify Before'),
+                  subtitle: Text(
+                    _daysBeforeLabel(settings.billReminderDaysBefore),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _pickDaysBefore(
+                    context,
+                    ref,
+                    settings.billReminderDaysBefore,
+                  ),
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.send_rounded),
+                  title: const Text('Send Test Notification'),
+                  subtitle: const Text(
+                    'Preview Pay Now & Snooze 1 Day actions',
+                  ),
+                  onTap: () => _sendTestNotification(context, ref),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
           _SectionLabel(title: 'Data & Categories'),
           Card(
             child: Column(
@@ -166,6 +225,132 @@ class SettingsScreen extends ConsumerWidget {
   String _lastBackupLabel(DateTime? lastBackup) {
     if (lastBackup == null) return 'Enabled • Pending first backup';
     return 'Last backup: ${DateFormat('MMM d, yyyy • HH:mm').format(lastBackup)}';
+  }
+
+  String _formatReminderTime(int hour, int minute) {
+    final h = hour.toString().padLeft(2, '0');
+    final m = minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  String _daysBeforeLabel(int days) {
+    if (days <= 0) return 'On due date';
+    if (days == 1) return '1 day before due date';
+    return '$days days before due date';
+  }
+
+  Future<void> _toggleBillReminders(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    if (enabled) {
+      final granted =
+          await ref.read(notificationServiceProvider).requestPermissions();
+      if (!granted) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Notification permission denied. Enable it in system settings.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+    }
+    await ref.read(settingsProvider.notifier).setBillRemindersEnabled(enabled);
+  }
+
+  Future<void> _pickReminderTime(
+    BuildContext context,
+    WidgetRef ref,
+    int currentHour,
+    int currentMinute,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: currentHour, minute: currentMinute),
+    );
+    if (picked == null) return;
+    await ref
+        .read(settingsProvider.notifier)
+        .setBillReminderTime(picked.hour, picked.minute);
+  }
+
+  Future<void> _pickDaysBefore(
+    BuildContext context,
+    WidgetRef ref,
+    int currentDays,
+  ) async {
+    final options = [
+      (0, 'On due date'),
+      (1, '1 day before due date'),
+      (3, '3 days before due date'),
+    ];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final opt in options)
+              ListTile(
+                title: Text(opt.$2),
+                trailing: currentDays == opt.$1
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: Theme.of(sheetCtx).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () => Navigator.of(sheetCtx).pop(opt.$1),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) {
+      await ref
+          .read(settingsProvider.notifier)
+          .setBillReminderDaysBefore(picked);
+    }
+  }
+
+  Future<void> _sendTestNotification(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final service = ref.read(notificationServiceProvider);
+    final granted = await service.requestPermissions();
+    if (!granted) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Notification permission denied. Enable it in system settings.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final activeBills = ref.read(activeBillsProvider).valueOrNull ?? [];
+    final currency = ref.read(settingsProvider).currency;
+    await service.sendTestNotification(
+      sampleBill: activeBills.isNotEmpty ? activeBills.first : null,
+      currency: currency,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Test notification sent — expand it to try Pay Now or Snooze.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _toggleAppLock(
