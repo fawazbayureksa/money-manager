@@ -313,32 +313,83 @@ class _BillCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   PopupMenuButton<String>(
+                    tooltip: 'More actions',
+                    offset: const Offset(0, 44),
+                    elevation: 4,
+                    color: colors.surfaceCard,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: colors.cardBorder),
+                    ),
                     onSelected: (v) {
+                      if (v == 'edit') onEdit();
                       if (v == 'pause') onTogglePause();
                       if (v == 'delete') onDelete();
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'pause',
-                        child: Text(b.isActive ? 'Pause Bill' : 'Resume Bill'),
+                    itemBuilder: (ctx) => [
+                      _buildActionMenuItem(
+                        ctx,
+                        value: 'edit',
+                        label: 'Edit Bill',
                       ),
-                      const PopupMenuItem(
+                      _buildActionMenuItem(
+                        ctx,
+                        value: 'pause',
+                        label: b.isActive ? 'Pause Bill' : 'Resume Bill',
+                      ),
+                      _buildActionMenuItem(
+                        ctx,
                         value: 'delete',
-                        child: Text('Delete Bill'),
+                        label: 'Delete Bill',
+                        labelColor: colors.expense,
                       ),
                     ],
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: colors.canvas,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colors.cardBorder),
+                      ),
+                      child: Icon(
+                        Icons.more_horiz_rounded,
+                        size: 20,
+                        color: colors.mutedText,
+                      ),
+                    ),
                   ),
-                  if (b.isActive)
+                  if (b.isActive) ...[
+                    const SizedBox(width: 8),
                     FilledButton.icon(
                       onPressed: onMarkPaid,
                       icon: const Icon(Icons.check_rounded, size: 18),
                       label: const Text('Mark Paid'),
                     ),
+                  ],
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _buildActionMenuItem(
+    BuildContext context, {
+    required String value,
+    required String label,
+    Color? labelColor,
+  }) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: labelColor,
+            ),
       ),
     );
   }
