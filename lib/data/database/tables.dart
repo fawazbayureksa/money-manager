@@ -10,6 +10,8 @@ class Wallets extends Table {
   IntColumn get colorValue => integer()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  IntColumn get targetAmountMinor => integer().nullable()();
+  DateTimeColumn get targetDate => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 

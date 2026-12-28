@@ -7,6 +7,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../data/database/daos/wallet_dao.dart';
 import '../settings/settings_screen.dart';
+import '../transactions/transaction_form_sheet.dart';
+import 'savings_goals_section.dart';
 import 'wallet_form_sheet.dart';
 
 class WalletsScreen extends ConsumerStatefulWidget {
@@ -80,11 +82,18 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            'Total Net Worth',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: colors.mutedText,
-                                ),
+                          Flexible(
+                            child: Text(
+                              'Total Net Worth',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: colors.mutedText,
+                                  ),
+                            ),
                           ),
                           const SizedBox(width: 4),
                           IconButton(
@@ -133,6 +142,9 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     currency: currency,
                     hideValues: _hideValues,
                     onEdit: () => _openForm(context, existing: item),
+                    onTopUp: item.hasSavingsGoal && !item.wallet.isArchived
+                        ? () => _openTopUp(context, item)
+                        : null,
                     onDeleteOrArchive: () => _confirmDeleteOrArchive(context, item),
                   )),
             ],
@@ -148,6 +160,18 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => WalletFormSheet(existing: existing?.wallet),
+    );
+  }
+
+  void _openTopUp(BuildContext context, WalletWithBalance item) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => TransactionFormSheet(
+        initialTxType: 'transfer',
+        initialDestinationWalletId: item.wallet.id,
+      ),
     );
   }
 
@@ -230,6 +254,7 @@ class _WalletCard extends StatelessWidget {
     required this.hideValues,
     required this.onEdit,
     required this.onDeleteOrArchive,
+    this.onTopUp,
   });
 
   final WalletWithBalance item;
@@ -237,12 +262,21 @@ class _WalletCard extends StatelessWidget {
   final bool hideValues;
   final VoidCallback onEdit;
   final VoidCallback onDeleteOrArchive;
+  final VoidCallback? onTopUp;
+
+  String _formatAmount(int minor) {
+    if (hideValues) return '••••••';
+    return CurrencyFormatter.format(minor, currency);
+  }
 
   @override
   Widget build(BuildContext context) {
     final w = item.wallet;
     final color = Color(w.colorValue);
     final colors = context.appColors;
+    final hasGoal = item.hasSavingsGoal;
+    final barColor = item.isGoalReached ? colors.income : color;
+    final pctText = '${(item.goalProgress * 100).round()}%';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -251,91 +285,155 @@ class _WalletCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(appIconFromCode(w.iconCodePoint), color: color),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(appIconFromCode(w.iconCodePoint), color: color),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            w.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                w.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            if (w.isArchived) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.surfaceCard,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: colors.cardBorder),
+                                ),
+                                child: Text(
+                                  'Archived',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.mutedText,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (w.isArchived) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.mutedText.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: const Text(
-                              'Archived',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                          ),
-                        ],
+                        const SizedBox(height: 2),
+                        Text(
+                          '${w.walletType.toUpperCase()} • ${item.transactionCount} tx',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: colors.mutedText,
+                                  ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${w.walletType.toUpperCase()} • ${item.transactionCount} tx',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _formatAmount(item.balanceMinor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: !hideValues && item.balanceMinor < 0
+                                        ? colors.expense
+                                        : null,
+                                  ),
+                        ),
+                        IconButton(
+                          tooltip: w.isArchived
+                              ? 'Unarchive wallet'
+                              : 'Manage wallet',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          icon: Icon(
+                            w.isArchived
+                                ? Icons.unarchive_outlined
+                                : Icons.more_horiz_rounded,
+                            size: 20,
                             color: colors.mutedText,
                           ),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    hideValues
-                        ? '••••••'
-                        : CurrencyFormatter.format(item.balanceMinor, currency),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: !hideValues && item.balanceMinor < 0
-                              ? colors.expense
-                              : null,
+                          onPressed: onDeleteOrArchive,
                         ),
-                  ),
-                  IconButton(
-                    icon: Icon(
-                      w.isArchived
-                          ? Icons.unarchive_outlined
-                          : Icons.more_horiz_rounded,
-                      size: 20,
-                      color: colors.mutedText,
+                      ],
                     ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onDeleteOrArchive,
                   ),
                 ],
               ),
+              if (hasGoal) ...[
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: item.goalProgress,
+                    minHeight: 8,
+                    backgroundColor: colors.cardBorder.withValues(alpha: 0.6),
+                    valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '$pctText • ${_formatAmount(item.balanceMinor)} / ${_formatAmount(w.targetAmountMinor!)}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelMedium
+                                ?.copyWith(
+                                  color: colors.mutedText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          if (item.isGoalReached || w.targetDate != null)
+                            SavingsGoalStatusBadge(item: item),
+                        ],
+                      ),
+                    ),
+                    if (onTopUp != null) ...[
+                      const SizedBox(width: 8),
+                      SavingsGoalTopUpButton(onPressed: onTopUp!),
+                    ],
+                  ],
+                ),
+              ],
             ],
           ),
         ),

@@ -14,9 +14,16 @@ import '../../data/database/daos/transaction_dao.dart';
 import '../../data/database/daos/wallet_dao.dart';
 
 class TransactionFormSheet extends ConsumerStatefulWidget {
-  const TransactionFormSheet({super.key, this.existing});
+  const TransactionFormSheet({
+    super.key,
+    this.existing,
+    this.initialTxType,
+    this.initialDestinationWalletId,
+  });
 
   final TransactionDetail? existing;
+  final String? initialTxType;
+  final int? initialDestinationWalletId;
 
   @override
   ConsumerState<TransactionFormSheet> createState() =>
@@ -52,10 +59,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       _destWalletId = ex.transaction.destinationWalletId;
       _categoryId = ex.transaction.categoryId;
     } else {
-      _txType = 'expense';
+      _txType = widget.initialTxType ?? 'expense';
       _amountText = '0';
       _date = DateTime.now();
       _noteCtrl = TextEditingController();
+      if (_txType == 'transfer') {
+        _destWalletId = widget.initialDestinationWalletId;
+      }
     }
   }
 
@@ -81,7 +91,17 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
 
     // Ensure valid defaults once streams emit
     if (_walletId == null && wallets.isNotEmpty) {
-      _walletId = wallets.first.wallet.id;
+      if (_txType == 'transfer' && _destWalletId != null) {
+        _walletId = wallets
+            .firstWhere(
+              (w) => w.wallet.id != _destWalletId,
+              orElse: () => wallets.first,
+            )
+            .wallet
+            .id;
+      } else {
+        _walletId = wallets.first.wallet.id;
+      }
     }
     if (_txType == 'transfer' &&
         _destWalletId == null &&

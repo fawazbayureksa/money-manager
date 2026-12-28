@@ -109,11 +109,11 @@ Extend the `Wallets` table with two nullable columns so existing and non-goal `s
 ---
 
 ## Checklist
-- [ ] Update `Wallets` table (`tables.dart`) & bump `schemaVersion` to `3` (`app_database.dart`)
-- [ ] Run `build_runner` to regenerate Drift code
-- [ ] Add progress helpers (`wallet_dao.dart`) & `savingsGoalsProvider` (`app_providers.dart`)
-- [ ] Add goal fields to `WalletFormSheet` (`wallet_form_sheet.dart`)
-- [ ] Add goal progress UI & quick Top Up to `WalletsScreen` (`wallets_screen.dart`, `transaction_form_sheet.dart`)
-- [ ] Add `SavingsGoalsSection` to `HomeScreen` (`home_screen.dart`)
-- [ ] Update `BackupService` (`backup_service.dart`)
-- [ ] Add tests (`test/money_manager_test.dart`) and run `flutter test`
+- [x] Update `Wallets` table (`tables.dart`) & bump `schemaVersion` to `3` (`app_database.dart`)
+- [x] Run `build_runner` to regenerate Drift code
+- [x] Add progress helpers (`wallet_dao.dart`) & `savingsGoalsProvider` (`app_providers.dart`)
+- [x] Add goal fields to `WalletFormSheet` (`wallet_form_sheet.dart`)
+- [x] Add goal progress UI & quick Top Up to `WalletsScreen` (`wallets_screen.dart`, `transaction_form_sheet.dart`)
+- [x] Add `SavingsGoalsSection` to `HomeScreen` (`home_screen.dart`)
+- [x] Update `BackupService` (`backup_service.dart`)
+- [x] Add tests (`test/money_manager_test.dart`) and run `flutter test`
