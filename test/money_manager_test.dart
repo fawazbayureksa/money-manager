@@ -730,6 +730,9 @@ void main() {
     }
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await testDb.close();
+    // Flush drift's stream-cancellation timers, then close the DB on the real
+    // event loop; awaiting close() inside FakeAsync never completes.
+    await tester.pump(Duration.zero);
+    await tester.runAsync(testDb.close);
   });
 }
