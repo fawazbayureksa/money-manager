@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Two-step onboarding sheet introducing Simple (Lite) Mode vs Full Mode.
 class AppModeOnboardingSheet extends ConsumerStatefulWidget {
   const AppModeOnboardingSheet({
     super.key,
@@ -20,6 +19,13 @@ class AppModeOnboardingSheet extends ConsumerStatefulWidget {
 
 class _AppModeOnboardingSheetState
     extends ConsumerState<AppModeOnboardingSheet> {
+  static const Color _lightTeal = Color(0xFF00686C);
+  static const Color _lightTealSoft = Color(0xFFE6F3F3);
+  static const Color _lightCharcoal = Color(0xFF232323);
+  static const Color _lightBodyGrey = Color(0xFF555B65);
+  static const Color _lightDotInactive = Color(0xFFE0E0E0);
+  static const Color _lightOffsetShadow = Color(0xFFEFEFEF);
+
   int _step = 0;
   late bool _selectedFullMode;
 
@@ -36,254 +42,289 @@ class _AppModeOnboardingSheetState
     if (mounted) Navigator.of(context).pop();
   }
 
+  void _handleSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -200 && _step < 2) {
+      setState(() => _step += 1);
+    } else if (velocity > 200 && _step > 0) {
+      setState(() => _step -= 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final badgeFg = colors.income;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.88,
+    final sheetBg = isDark ? colors.surfaceCard : Colors.white;
+    final accent = isDark ? colors.income : _lightTeal;
+    final accentSoft = isDark ? colors.incomeSoft : _lightTealSoft;
+    final onAccent = isDark ? const Color(0xFF0F141E) : Colors.white;
+    final headingColor = isDark ? const Color(0xFFF8FAFC) : _lightCharcoal;
+    final bodyColor = isDark ? colors.mutedText : _lightBodyGrey;
+    final inactiveDotColor = isDark ? colors.cardBorder : _lightDotInactive;
+    final offsetShadowColor =
+        isDark ? const Color(0xFF0B0F17) : _lightOffsetShadow;
+
+    final (heading, body) = switch (_step) {
+      0 => (
+          widget.isFirstInstall
+              ? 'Simple mode is on'
+              : 'Two modes, one ledger',
+          'Rexxflow starts with daily essentials: income, expenses, transfers, and wallet balances. Nothing extra gets in your way.',
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'Step ${_step + 1} of 2',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: colors.mutedText,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: colors.transfer,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Container(
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: _step == 1
-                                  ? colors.transfer
-                                  : colors.cardBorder,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+      1 => (
+          'Add planning tools anytime',
+          'Turn on Full Mode when you need monthly budgets, recurring bill reminders, or savings targets. Your records stay intact whenever you switch.',
+        ),
+      _ => (
+          'Pick how you start',
+          'Select a mode below. You can change this switch anytime in Settings.',
+        ),
+    };
 
-              if (_step == 0) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.incomeSoft,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline_rounded,
-                          size: 14,
-                          color: badgeFg,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            widget.isFirstInstall
-                                ? 'Simple Mode (Lite) active by default'
-                                : (_selectedFullMode
-                                    ? 'Currently in Full Mode'
-                                    : 'Currently in Simple Mode (Lite)'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: badgeFg,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
+    final primaryLabel = _step < 2
+        ? 'Next'
+        : (_selectedFullMode ? 'Activate Full Mode' : 'Use Simple Mode');
+
+    return Material(
+      color: sheetBg,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.88,
+          ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: _handleSwipe,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _step < 2
+                        ? TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: bodyColor,
+                              minimumSize: const Size(56, 44),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                            ),
+                            onPressed: () => _applyMode(
+                              widget.isFirstInstall
+                                  ? false
+                                  : _selectedFullMode,
+                            ),
+                            child: Text(
+                              widget.isFirstInstall ? 'Skip' : 'Close',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        : const SizedBox(height: 44),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  widget.isFirstInstall
-                      ? 'Start simple, add tools when you need them'
-                      : 'Two ways to use Rexxflow',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Rexxflow starts in Simple Mode (Lite) so logging daily income, expenses, transfers, and wallet balances stays quick and clutter-free.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.mutedText,
-                      ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceCard,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: colors.cardBorder),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: colors.transferSoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.dashboard_customize_outlined,
-                          size: 20,
-                          color: colors.transfer,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
                         child: Column(
+                          key: ValueKey<int>(_step),
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            const SizedBox(height: 4),
+                            if (_step == 0)
+                              _EditorialPreviewStage(
+                                tag: 'Active by default',
+                                accent: accent,
+                                accentSoft: accentSoft,
+                                surface: sheetBg,
+                                borderColor: inactiveDotColor,
+                                shadowColor: offsetShadowColor,
+                                headingColor: headingColor,
+                                bodyColor: bodyColor,
+                                rows: const [
+                                  ('Home', 'Income, expenses & transfers'),
+                                  ('Wallets', 'Cash, bank & e-wallet balances'),
+                                  ('Reports', 'Category breakdown & backups'),
+                                ],
+                              )
+                            else if (_step == 1)
+                              _EditorialPreviewStage(
+                                tag: 'Optional in Full Mode',
+                                accent: accent,
+                                accentSoft: accentSoft,
+                                surface: sheetBg,
+                                borderColor: inactiveDotColor,
+                                shadowColor: offsetShadowColor,
+                                headingColor: headingColor,
+                                bodyColor: bodyColor,
+                                showProgressBars: true,
+                                rows: const [
+                                  (
+                                    'Monthly Budgets',
+                                    'Overall & category spending limits',
+                                  ),
+                                  (
+                                    'Recurring Bills',
+                                    'Due-date reminders & quick pay',
+                                  ),
+                                  (
+                                    'Savings Goals',
+                                    'Target deadlines & progress bars',
+                                  ),
+                                ],
+                              )
+                            else
+                              Column(
+                                children: [
+                                  _TypographicModeCard(
+                                    title: 'Simple Mode (Lite)',
+                                    statusLabel: !_selectedFullMode
+                                        ? 'Selected'
+                                        : 'Default',
+                                    description:
+                                        'Income, expenses, transfers, wallets, categories, reports, and backups.',
+                                    selected: !_selectedFullMode,
+                                    accent: accent,
+                                    accentSoft: accentSoft,
+                                    surface: sheetBg,
+                                    borderColor: inactiveDotColor,
+                                    headingColor: headingColor,
+                                    bodyColor: bodyColor,
+                                    onTap: () => setState(
+                                      () => _selectedFullMode = false,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _TypographicModeCard(
+                                    title: 'Full Mode',
+                                    statusLabel: _selectedFullMode
+                                        ? 'Selected'
+                                        : 'All tools',
+                                    description:
+                                        'Adds monthly budgets, recurring bill reminders, and savings targets.',
+                                    selected: _selectedFullMode,
+                                    accent: accent,
+                                    accentSoft: accentSoft,
+                                    surface: sheetBg,
+                                    borderColor: inactiveDotColor,
+                                    headingColor: headingColor,
+                                    bodyColor: bodyColor,
+                                    onTap: () => setState(
+                                      () => _selectedFullMode = true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            const SizedBox(height: 28),
                             Text(
-                              'Want planning features too?',
+                              heading,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineSmall
+                                  ?.copyWith(
+                                    color: headingColor,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.2,
+                                    letterSpacing: -0.3,
+                                  ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              body,
                               style: Theme.of(context)
                                   .textTheme
                                   .bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
+                                  ?.copyWith(
+                                    color: bodyColor,
+                                    height: 1.5,
+                                  ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Full Mode unlocks Monthly Budgets, Recurring Bills & Reminders, and Savings Goals. Next, pick the mode that fits you.',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: colors.mutedText),
-                            ),
+                            const SizedBox(height: 28),
                           ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(3, (index) {
+                          final active = _step == index;
+                          return Semantics(
+                            button: true,
+                            selected: active,
+                            label: 'Step ${index + 1} of 3',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _step = index),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 180),
+                                    width: 9,
+                                    height: 9,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          active ? accent : inactiveDotColor,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: onAccent,
+                              minimumSize: const Size(104, 46),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 12,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: () {
+                              if (_step < 2) {
+                                setState(() => _step += 1);
+                              } else {
+                                _applyMode(_selectedFullMode);
+                              }
+                            },
+                            child: Text(
+                              primaryLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: () => setState(() => _step = 1),
-                    child: const Text(
-                      'Next: Choose Mode',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 44,
-                  child: TextButton(
-                    onPressed: () => _applyMode(false),
-                    child: const Text('Keep Simple Mode (Lite)'),
-                  ),
-                ),
-              ] else ...[
-                Text(
-                  'Choose Your App Mode',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'You can change this anytime in Settings > App Mode. Switching modes never deletes your data.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.mutedText,
-                      ),
-                ),
-                const SizedBox(height: 14),
-                _ModeOptionCard(
-                  title: 'Simple Mode (Lite)',
-                  tag: 'Default',
-                  icon: Icons.account_balance_wallet_outlined,
-                  description:
-                      'Transactions (income, expense, transfer), multi-wallet balances, categories, reports, and backups.',
-                  selected: !_selectedFullMode,
-                  onTap: () => setState(() => _selectedFullMode = false),
-                ),
-                const SizedBox(height: 10),
-                _ModeOptionCard(
-                  title: 'Full Mode',
-                  tag: 'All Features',
-                  icon: Icons.dashboard_customize_outlined,
-                  description:
-                      'Everything in Simple Mode plus Monthly Budgets, Recurring Bills & Reminders, and Savings Goals.',
-                  selected: _selectedFullMode,
-                  onTap: () => setState(() => _selectedFullMode = true),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () => setState(() => _step = 0),
-                        child: const Text('Back'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: () => _applyMode(_selectedFullMode),
-                          child: Text(
-                            _selectedFullMode
-                                ? 'Activate Full Mode'
-                                : 'Use Simple Mode',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -291,125 +332,211 @@ class _AppModeOnboardingSheetState
   }
 }
 
-class _ModeOptionCard extends StatelessWidget {
-  const _ModeOptionCard({
-    required this.title,
+class _EditorialPreviewStage extends StatelessWidget {
+  const _EditorialPreviewStage({
     required this.tag,
-    required this.icon,
+    required this.accent,
+    required this.accentSoft,
+    required this.surface,
+    required this.borderColor,
+    required this.shadowColor,
+    required this.headingColor,
+    required this.bodyColor,
+    required this.rows,
+    this.showProgressBars = false,
+  });
+
+  final String tag;
+  final Color accent;
+  final Color accentSoft;
+  final Color surface;
+  final Color borderColor;
+  final Color shadowColor;
+  final Color headingColor;
+  final Color bodyColor;
+  final List<(String, String)> rows;
+  final bool showProgressBars;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8, bottom: 8),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Transform.translate(
+              offset: const Offset(8, 8),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: shadowColor,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentSoft,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    tag,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0) ...[
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: borderColor),
+                    const SizedBox(height: 10),
+                  ],
+                  Text(
+                    rows[i].$1,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: headingColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    rows[i].$2,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: bodyColor,
+                        ),
+                  ),
+                  if (showProgressBars) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: switch (i) {
+                          0 => 0.65,
+                          1 => 0.40,
+                          _ => 0.80,
+                        },
+                        minHeight: 5,
+                        backgroundColor: borderColor,
+                        valueColor: AlwaysStoppedAnimation<Color>(accent),
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypographicModeCard extends StatelessWidget {
+  const _TypographicModeCard({
+    required this.title,
+    required this.statusLabel,
     required this.description,
     required this.selected,
+    required this.accent,
+    required this.accentSoft,
+    required this.surface,
+    required this.borderColor,
+    required this.headingColor,
+    required this.bodyColor,
     required this.onTap,
   });
 
   final String title;
-  final String tag;
-  final IconData icon;
+  final String statusLabel;
   final String description;
   final bool selected;
+  final Color accent;
+  final Color accentSoft;
+  final Color surface;
+  final Color borderColor;
+  final Color headingColor;
+  final Color bodyColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-
     return Material(
-      color: selected ? colors.transferSoft : colors.surfaceCard,
+      color: selected ? accentSoft : surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? colors.transfer : colors.cardBorder,
-              width: selected ? 1.5 : 1,
+              color: selected ? accent : borderColor,
+              width: selected ? 2 : 1,
             ),
           ),
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? colors.transfer.withValues(alpha: 0.16)
-                      : colors.canvas,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? colors.transfer : colors.mutedText,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          style:
-                              Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: headingColor,
+                          fontWeight: FontWeight.w800,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? colors.surfaceCard
-                                : colors.canvas,
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: selected
-                                  ? colors.transfer.withValues(alpha: 0.4)
-                                  : colors.cardBorder,
-                            ),
-                          ),
-                          child: Text(
-                            tag,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: selected
-                                      ? colors.transfer
-                                      : colors.mutedText,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                      ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.mutedText,
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: selected ? accent : borderColor,
+                      ),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: selected ? accent : bodyColor,
+                            fontWeight: FontWeight.w700,
                           ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? colors.transfer : colors.mutedText,
-                size: 22,
+              const SizedBox(height: 6),
+              Text(
+                description,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: bodyColor,
+                      height: 1.45,
+                    ),
               ),
             ],
           ),

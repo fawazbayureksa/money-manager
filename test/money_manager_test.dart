@@ -18,6 +18,7 @@ import 'package:money_manager/data/services/backup_service.dart';
 import 'package:money_manager/data/services/notification_service.dart';
 import 'package:money_manager/data/services/settings_service.dart';
 import 'package:money_manager/features/home/home_screen.dart';
+import 'package:money_manager/features/settings/app_mode_onboarding_sheet.dart';
 import 'package:money_manager/features/transactions/transaction_form_sheet.dart';
 import 'package:money_manager/features/wallets/wallets_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -802,13 +803,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Step 1 of 2'), findsOneWidget);
-    expect(find.text('Simple Mode (Lite) active by default'), findsOneWidget);
-    expect(find.text('Next: Choose Mode'), findsOneWidget);
+    expect(find.text('Simple mode is on'), findsOneWidget);
+    expect(find.text('Skip'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
 
-    await tester.tap(find.text('Next: Choose Mode'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 2'), findsOneWidget);
+    expect(find.text('Add planning tools anytime'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick how you start'), findsOneWidget);
     expect(find.text('Use Simple Mode'), findsOneWidget);
 
     await tester.tap(find.text('Use Simple Mode'));
@@ -830,8 +835,10 @@ void main() {
 
     await tester.tap(find.text('Compare Simple & Full Mode'));
     await tester.pumpAndSettle();
-    expect(find.text('Two ways to use Rexxflow'), findsOneWidget);
-    await tester.tap(find.text('Next: Choose Mode'));
+    expect(find.text('Two modes, one ledger'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Activate Full Mode'));
     await tester.pumpAndSettle();
@@ -841,6 +848,36 @@ void main() {
     expect(find.byTooltip('Bills'), findsOneWidget);
     expect(find.text('Monthly Budgets'), findsOneWidget);
     expect(find.text('Savings Goals'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+          notificationServiceProvider.overrideWithValue(noOpNotif),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(2.0),
+            ),
+            child: child!,
+          ),
+          home: const Scaffold(
+            body: AppModeOnboardingSheet(isFirstInstall: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
