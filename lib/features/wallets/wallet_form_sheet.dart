@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/providers/app_providers.dart';
@@ -22,10 +23,14 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
   late String _amountText;
+  late String _targetAmountText;
+  DateTime? _targetDate;
   late String _walletType;
   late int _iconCodePoint;
   late int _colorValue;
   bool _showKeypad = false;
+  bool _showTargetKeypad = false;
+  String? _goalErrorText;
 
   static const _walletTypes = [
     ('cash', 'Cash', Icons.account_balance_wallet_rounded),
@@ -46,8 +51,20 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
         currency,
       );
       _amountText = raw.isEmpty ? '0' : raw;
+      if ((w.targetAmountMinor ?? 0) > 0) {
+        final targetRaw = CurrencyFormatter.minorToInputString(
+          w.targetAmountMinor!,
+          currency,
+        );
+        _targetAmountText = targetRaw.isEmpty ? '0' : targetRaw;
+      } else {
+        _targetAmountText = '0';
+      }
+      _targetDate = w.targetDate;
     } else {
       _amountText = '0';
+      _targetAmountText = '0';
+      _targetDate = null;
     }
     _walletType = w?.walletType ?? 'cash';
     _iconCodePoint =
@@ -107,7 +124,12 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                             ? 'Enter a name'
                             : null,
                         onTap: () {
-                          if (_showKeypad) setState(() => _showKeypad = false);
+                          if (_showKeypad || _showTargetKeypad) {
+                            setState(() {
+                              _showKeypad = false;
+                              _showTargetKeypad = false;
+                            });
+                          }
                         },
                       ),
                       const SizedBox(height: 12),
@@ -123,7 +145,10 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         clearTooltip: 'Clear balance',
                         onTap: () {
                           FocusScope.of(context).unfocus();
-                          setState(() => _showKeypad = !_showKeypad);
+                          setState(() {
+                            _showKeypad = !_showKeypad;
+                            if (_showKeypad) _showTargetKeypad = false;
+                          });
                         },
                         onClear: () => setState(() => _amountText = '0'),
                       ),
@@ -156,9 +181,57 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         types: _walletTypes,
                         selectedType: _walletType,
                         accentColor: accentColor,
-                        onSelect: (type) => setState(() => _walletType = type),
+                        onSelect: (type) => setState(() {
+                          _walletType = type;
+                          if (type != 'savings') {
+                            _showTargetKeypad = false;
+                            _goalErrorText = null;
+                          }
+                        }),
                       ),
                       const SizedBox(height: 12),
+
+                      // Optional Savings Goal Section (only for 'savings' wallets)
+                      if (_walletType == 'savings') ...[
+                        _SavingsGoalFormSection(
+                          targetAmountText: _targetAmountText,
+                          targetDate: _targetDate,
+                          currency: currency,
+                          accentColor: accentColor,
+                          isKeypadOpen: _showTargetKeypad,
+                          errorText: _goalErrorText,
+                          onToggleKeypad: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _showTargetKeypad = !_showTargetKeypad;
+                              if (_showTargetKeypad) _showKeypad = false;
+                            });
+                          },
+                          onKey: (key) => setState(() {
+                            _targetAmountText = FormAmountHelper.appendKey(
+                              _targetAmountText,
+                              key,
+                            );
+                            _goalErrorText = null;
+                          }),
+                          onBackspace: () => setState(() {
+                            _targetAmountText = FormAmountHelper.backspace(
+                              _targetAmountText,
+                            );
+                            _goalErrorText = null;
+                          }),
+                          onClearAmount: () => setState(() {
+                            _targetAmountText = '0';
+                            _goalErrorText = null;
+                          }),
+                          onPickDate: _pickTargetDate,
+                          onClearDate: () => setState(() {
+                            _targetDate = null;
+                            _goalErrorText = null;
+                          }),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
 
                       // Color Selector Card
                       _ColorSectionCard(
@@ -194,11 +267,49 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
     );
   }
 
+  Future<void> _pickTargetDate() async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final initial = _targetDate ?? DateTime(now.year, now.month + 1, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _targetDate = DateTime(picked.year, picked.month, picked.day);
+      _goalErrorText = null;
+    });
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final currency = ref.read(settingsProvider).currency;
     final initialMinor =
         CurrencyFormatter.parseToMinor(_amountText, currency);
+
+    int? targetMinor;
+    DateTime? targetDate;
+    if (_walletType == 'savings') {
+      final hasAmountInput = _targetAmountText != '0';
+      final parsedTarget = hasAmountInput
+          ? CurrencyFormatter.parseToMinor(_targetAmountText, currency)
+          : 0;
+      if ((hasAmountInput && parsedTarget <= 0) ||
+          (_targetDate != null && parsedTarget <= 0)) {
+        setState(() {
+          _goalErrorText = 'Enter a target amount greater than 0';
+        });
+        return;
+      }
+      if (parsedTarget > 0) {
+        targetMinor = parsedTarget;
+        targetDate = _targetDate;
+      }
+    }
+
     final dao = ref.read(databaseProvider).walletDao;
 
     if (widget.existing == null) {
@@ -209,6 +320,8 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
           initialBalanceMinor: Value(initialMinor),
           iconCodePoint: _iconCodePoint,
           colorValue: _colorValue,
+          targetAmountMinor: Value(targetMinor),
+          targetDate: Value(targetDate),
         ),
       );
     } else {
@@ -223,6 +336,8 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
           colorValue: Value(_colorValue),
           isArchived: Value(w.isArchived),
           sortOrder: Value(w.sortOrder),
+          targetAmountMinor: Value(targetMinor),
+          targetDate: Value(targetDate),
           createdAt: Value(w.createdAt),
         ),
       );
@@ -433,6 +548,195 @@ class _IconSectionCard extends StatelessWidget {
                   ),
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SavingsGoalFormSection extends StatelessWidget {
+  const _SavingsGoalFormSection({
+    required this.targetAmountText,
+    required this.targetDate,
+    required this.currency,
+    required this.accentColor,
+    required this.isKeypadOpen,
+    required this.errorText,
+    required this.onToggleKeypad,
+    required this.onKey,
+    required this.onBackspace,
+    required this.onClearAmount,
+    required this.onPickDate,
+    required this.onClearDate,
+  });
+
+  final String targetAmountText;
+  final DateTime? targetDate;
+  final CurrencyPreset currency;
+  final Color accentColor;
+  final bool isKeypadOpen;
+  final String? errorText;
+  final VoidCallback onToggleKeypad;
+  final ValueChanged<String> onKey;
+  final VoidCallback onBackspace;
+  final VoidCallback onClearAmount;
+  final VoidCallback onPickDate;
+  final VoidCallback onClearDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasAmount = targetAmountText != '0';
+    final displayAmount = (!hasAmount && !isKeypadOpen)
+        ? 'Not set'
+        : FormAmountHelper.format(targetAmountText, currency);
+    final errorFg = isDark ? colors.expense : const Color(0xFFBE123C);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Savings Goal (Optional)',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 10),
+          FormAmountCard(
+            label: 'Target Amount',
+            formattedAmount: displayAmount,
+            hasValue: hasAmount,
+            isKeypadOpen: isKeypadOpen,
+            accentColor: accentColor,
+            clearTooltip: 'Clear target amount',
+            onTap: onToggleKeypad,
+            onClear: onClearAmount,
+          ),
+          if (errorText != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.error_outline_rounded, size: 16, color: errorFg),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    errorText!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: errorFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 220),
+            crossFadeState: isKeypadOpen
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FormNumericKeypad(
+                allowDecimal: currency.decimalDigits > 0,
+                onKey: onKey,
+                onBackspace: onBackspace,
+                onClear: onClearAmount,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: colors.canvas,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onPickDate,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 56),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.event_outlined,
+                        size: 18,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Target Date (Optional)',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelSmall
+                                ?.copyWith(color: colors.mutedText),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            targetDate != null
+                                ? DateFormat('MMM d, yyyy').format(targetDate!)
+                                : 'No deadline',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (targetDate != null)
+                      IconButton(
+                        tooltip: 'Clear target date',
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 19,
+                          color: colors.mutedText,
+                        ),
+                        onPressed: onClearDate,
+                      )
+                    else
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.mutedText,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

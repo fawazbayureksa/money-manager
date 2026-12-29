@@ -1,19 +1,27 @@
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_manager/core/constants/app_constants.dart';
+import 'package:money_manager/core/providers/app_providers.dart';
+import 'package:money_manager/core/theme/app_theme.dart';
 import 'package:money_manager/core/utils/currency_formatter.dart';
 import 'package:money_manager/core/utils/date_utils.dart';
 import 'package:money_manager/data/database/app_database.dart';
 import 'package:money_manager/data/services/backup_service.dart';
 import 'package:money_manager/data/services/notification_service.dart';
 import 'package:money_manager/data/services/settings_service.dart';
+import 'package:money_manager/features/home/home_screen.dart';
+import 'package:money_manager/features/transactions/transaction_form_sheet.dart';
+import 'package:money_manager/features/wallets/wallets_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late AppDatabase db;
 
   setUp(() {
@@ -317,5 +325,412 @@ void main() {
     expect(reloaded.state.billReminderHour, 19);
     expect(reloaded.state.billReminderMinute, 45);
     expect(reloaded.state.billReminderDaysBefore, 3);
+  });
+
+  test('Savings wallet CRUD and WalletWithBalance goal progress calculations', () async {
+    final targetDate = DateTime(2027, 1, 10);
+    final savingsId = await db.walletDao.createWallet(
+      WalletsCompanion.insert(
+        name: 'Emergency Fund',
+        walletType: const Value('savings'),
+        initialBalanceMinor: const Value(20000), // $200.00
+        iconCodePoint: Icons.savings_rounded.codePoint,
+        colorValue: 0xFF0D9488,
+        targetAmountMinor: const Value(100000), // $1,000.00
+        targetDate: Value(targetDate),
+      ),
+    );
+
+    // Non-savings wallet even if targetAmountMinor were passed should not count as goal
+    final cashLikeId = await db.walletDao.createWallet(
+      WalletsCompanion.insert(
+        name: 'Checking',
+        walletType: const Value('bank'),
+        initialBalanceMinor: const Value(300000),
+        iconCodePoint: Icons.account_balance_rounded.codePoint,
+        colorValue: 0xFF4F46E5,
+      ),
+    );
+
+    var wallets = await db.walletDao.watchWalletsWithBalances().first;
+    var goal = wallets.firstWhere((w) => w.wallet.id == savingsId);
+    final bank = wallets.firstWhere((w) => w.wallet.id == cashLikeId);
+
+    expect(bank.hasSavingsGoal, isFalse);
+    expect(goal.hasSavingsGoal, isTrue);
+    expect(goal.goalProgress, closeTo(0.20, 0.0001));
+    expect(goal.remainingMinor, 80000);
+    expect(goal.isGoalReached, isFalse);
+    expect(goal.daysRemainingFrom(DateTime(2026, 12, 31, 22, 30)), 10);
+    expect(goal.daysRemainingFrom(DateTime(2027, 1, 10, 8, 0)), 0);
+    expect(goal.daysRemainingFrom(DateTime(2027, 1, 13, 9, 0)), -3);
+
+    // Transfer +$500.00 from Checking -> Emergency Fund
+    await db.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'transfer',
+        amountMinor: 50000,
+        walletId: cashLikeId,
+        destinationWalletId: Value(savingsId),
+        transactionDate: DateTime(2026, 12, 28),
+      ),
+    );
+
+    wallets = await db.walletDao.watchWalletsWithBalances().first;
+    goal = wallets.firstWhere((w) => w.wallet.id == savingsId);
+    expect(goal.balanceMinor, 70000);
+    expect(goal.goalProgress, closeTo(0.70, 0.0001));
+    expect(goal.remainingMinor, 30000);
+    expect(goal.isGoalReached, isFalse);
+
+    // Income +$400.00 directly into Emergency Fund -> $1,100 / $1,000 (reached, clamped)
+    await db.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'income',
+        amountMinor: 40000,
+        walletId: savingsId,
+        transactionDate: DateTime(2026, 12, 29),
+      ),
+    );
+
+    wallets = await db.walletDao.watchWalletsWithBalances().first;
+    goal = wallets.firstWhere((w) => w.wallet.id == savingsId);
+    expect(goal.balanceMinor, 110000);
+    expect(goal.goalProgress, 1.0);
+    expect(goal.remainingMinor, 0);
+    expect(goal.isGoalReached, isTrue);
+
+    // Update target to $2,000 and clear targetDate
+    await db.walletDao.updateWallet(
+      WalletsCompanion(
+        id: Value(goal.wallet.id),
+        name: Value(goal.wallet.name),
+        walletType: Value(goal.wallet.walletType),
+        initialBalanceMinor: Value(goal.wallet.initialBalanceMinor),
+        iconCodePoint: Value(goal.wallet.iconCodePoint),
+        colorValue: Value(goal.wallet.colorValue),
+        isArchived: Value(goal.wallet.isArchived),
+        sortOrder: Value(goal.wallet.sortOrder),
+        targetAmountMinor: const Value(200000),
+        targetDate: const Value(null),
+        createdAt: Value(goal.wallet.createdAt),
+      ),
+    );
+
+    wallets = await db.walletDao.watchWalletsWithBalances().first;
+    goal = wallets.firstWhere((w) => w.wallet.id == savingsId);
+    expect(goal.wallet.targetAmountMinor, 200000);
+    expect(goal.wallet.targetDate, isNull);
+    expect(goal.daysRemaining, isNull);
+    expect(goal.goalProgress, closeTo(0.55, 0.0001));
+    expect(goal.isGoalReached, isFalse);
+  });
+
+  test('BackupService preserves savings goal fields and restores legacy JSON', () async {
+    final deadline = DateTime(2027, 6, 15);
+    final goalId = await db.walletDao.createWallet(
+      WalletsCompanion.insert(
+        name: 'Vacation Goal',
+        walletType: const Value('savings'),
+        initialBalanceMinor: const Value(25000),
+        iconCodePoint: Icons.flight_rounded.codePoint,
+        colorValue: 0xFF2563EB,
+        targetAmountMinor: const Value(150000),
+        targetDate: Value(deadline),
+      ),
+    );
+
+    final backupService = BackupService(db);
+    final exportedJson = await backupService.buildBackupJson();
+    expect(exportedJson, contains('"targetAmountMinor": 150000'));
+    expect(exportedJson, contains('"targetDate": "${deadline.toIso8601String()}"'));
+
+    // Restore into a fresh database and verify round-trip
+    final secondDb = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(secondDb.close);
+    await BackupService(secondDb).restoreFromJsonString(exportedJson);
+
+    final restoredWallets = await secondDb.walletDao.getAllWallets();
+    final restoredGoal = restoredWallets.firstWhere((w) => w.id == goalId);
+    expect(restoredGoal.name, 'Vacation Goal');
+    expect(restoredGoal.targetAmountMinor, 150000);
+    expect(restoredGoal.targetDate, deadline);
+
+    // Strip targetAmountMinor and targetDate to simulate legacy v1 backup
+    final legacyDecoded = jsonDecode(exportedJson) as Map<String, dynamic>;
+    for (final w in (legacyDecoded['wallets'] as List).cast<Map<String, dynamic>>()) {
+      w.remove('targetAmountMinor');
+      w.remove('targetDate');
+    }
+    await BackupService(secondDb).restoreFromJsonString(jsonEncode(legacyDecoded));
+
+    final legacyWallets = await secondDb.walletDao.getAllWallets();
+    final legacyGoal = legacyWallets.firstWhere((w) => w.id == goalId);
+    expect(legacyGoal.targetAmountMinor, isNull);
+    expect(legacyGoal.targetDate, isNull);
+  });
+
+  test('Schema migration from v2 to v3 preserves existing wallets', () async {
+    final tempDir = await Directory.systemTemp.createTemp('rexxflow_mig_v2_v3_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final dbFile = File('${tempDir.path}/legacy_v2.sqlite');
+
+    // Build a genuine schema v2 SQLite database without target_amount_minor / target_date
+    final migratedDb = AppDatabase.forTesting(
+      NativeDatabase(
+        dbFile,
+        setup: (raw) {
+          raw.execute('''
+            CREATE TABLE wallets (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              wallet_type TEXT NOT NULL DEFAULT 'cash',
+              initial_balance_minor INTEGER NOT NULL DEFAULT 0,
+              icon_code_point INTEGER NOT NULL,
+              color_value INTEGER NOT NULL,
+              is_archived INTEGER NOT NULL DEFAULT 0,
+              sort_order INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+            );
+            CREATE TABLE categories (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              category_type TEXT NOT NULL,
+              icon_code_point INTEGER NOT NULL,
+              color_value INTEGER NOT NULL,
+              is_system_default INTEGER NOT NULL DEFAULT 0,
+              is_archived INTEGER NOT NULL DEFAULT 0,
+              sort_order INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE recurring_bills (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              title TEXT NOT NULL,
+              amount_minor INTEGER NOT NULL,
+              wallet_id INTEGER NOT NULL REFERENCES wallets (id),
+              category_id INTEGER NOT NULL REFERENCES categories (id),
+              frequency TEXT NOT NULL,
+              next_due_date INTEGER NOT NULL,
+              is_active INTEGER NOT NULL DEFAULT 1,
+              note TEXT NOT NULL DEFAULT '',
+              created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+            );
+            CREATE TABLE transactions (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              tx_type TEXT NOT NULL,
+              amount_minor INTEGER NOT NULL,
+              wallet_id INTEGER NOT NULL REFERENCES wallets (id),
+              destination_wallet_id INTEGER NULL REFERENCES wallets (id),
+              category_id INTEGER NULL REFERENCES categories (id),
+              recurring_bill_id INTEGER NULL REFERENCES recurring_bills (id),
+              note TEXT NOT NULL DEFAULT '',
+              transaction_date INTEGER NOT NULL,
+              created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+            );
+            CREATE TABLE budgets (
+              id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+              category_id INTEGER NULL REFERENCES categories (id),
+              amount_minor INTEGER NOT NULL,
+              created_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP)),
+              updated_at INTEGER NOT NULL DEFAULT (strftime('%s', CURRENT_TIMESTAMP))
+            );
+            INSERT INTO wallets (id, name, wallet_type, initial_balance_minor, icon_code_point, color_value, is_archived, sort_order, created_at)
+            VALUES (1, 'Legacy Savings', 'savings', 50000, 58751, 4279079048, 0, 0, 1735000000);
+            PRAGMA user_version = 2;
+          ''');
+        },
+      ),
+    );
+    addTearDown(migratedDb.close);
+
+    final existing = await migratedDb.walletDao.watchWalletsWithBalances().first;
+    expect(existing.length, 1);
+    expect(existing.first.wallet.name, 'Legacy Savings');
+    expect(existing.first.balanceMinor, 50000);
+    expect(existing.first.wallet.targetAmountMinor, isNull);
+    expect(existing.first.wallet.targetDate, isNull);
+    expect(existing.first.hasSavingsGoal, isFalse);
+
+    // Confirm newly added v3 columns are writable post-migration
+    await migratedDb.walletDao.updateWallet(
+      WalletsCompanion(
+        id: const Value(1),
+        name: const Value('Legacy Savings'),
+        walletType: const Value('savings'),
+        initialBalanceMinor: const Value(50000),
+        iconCodePoint: Value(existing.first.wallet.iconCodePoint),
+        colorValue: Value(existing.first.wallet.colorValue),
+        isArchived: const Value(false),
+        sortOrder: const Value(0),
+        targetAmountMinor: const Value(100000),
+        targetDate: Value(DateTime(2027, 3, 1)),
+        createdAt: Value(existing.first.wallet.createdAt),
+      ),
+    );
+    final afterGoalSet = await migratedDb.walletDao.watchWalletsWithBalances().first;
+    expect(afterGoalSet.first.hasSavingsGoal, isTrue);
+    expect(afterGoalSet.first.goalProgress, 0.5);
+  });
+
+  testWidgets('Savings goal form, Wallets top-up flow, and Home section work across light and dark themes', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    SharedPreferences.setMockInitialValues({'currency_code': 'IDR'});
+    final prefs = await SharedPreferences.getInstance();
+
+    final testDb = AppDatabase.forTesting(NativeDatabase.memory());
+
+    // Give Cash wallet (id 1) Rp 2.000.000 so we can top up a goal
+    await testDb.transactionDao.createTransaction(
+      TransactionsCompanion.insert(
+        txType: 'income',
+        amountMinor: 2000000,
+        walletId: 1,
+        transactionDate: DateTime.now(),
+      ),
+    );
+
+    // 1. Test WalletFormSheet creating a savings goal in light theme
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const WalletsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Add Wallet sheet
+    await tester.tap(find.byTooltip('Add Wallet'));
+    await tester.pumpAndSettle();
+
+    // Select 'Savings' wallet type -> reveals Savings Goal (Optional)
+    expect(find.text('Savings Goal (Optional)'), findsNothing);
+    await tester.tap(find.text('Savings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Savings Goal (Optional)'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+
+    // Enter name
+    await tester.enterText(find.byType(TextFormField).first, 'Laptop Fund');
+    await tester.pumpAndSettle();
+
+    // Open Target Amount keypad and enter 1000000 (1 + 000 + 000)
+    await tester.tap(find.text('Target Amount'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1').last);
+    await tester.pump();
+    await tester.tap(find.text('000').last);
+    await tester.pump();
+    await tester.tap(find.text('000').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 1.000.000'), findsOneWidget);
+
+    // Scroll to Save Wallet and tap
+    await tester.ensureVisible(find.text('Save Wallet'));
+    await tester.tap(find.text('Save Wallet'));
+    await tester.pumpAndSettle();
+
+    // Verify savings goal card renders on WalletsScreen and unhide values
+    expect(find.text('Laptop Fund'), findsOneWidget);
+    expect(find.text('Top Up'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show values'));
+    await tester.pumpAndSettle();
+    expect(find.text('0% • Rp 0 / Rp 1.000.000'), findsOneWidget);
+
+    // 2. Tap Top Up -> opens TransactionFormSheet pre-configured as Transfer to Laptop Fund
+    await tester.tap(find.text('Top Up'));
+    await tester.pumpAndSettle();
+    final txSheet = find.byType(TransactionFormSheet);
+    expect(txSheet, findsOneWidget);
+    expect(find.descendant(of: txSheet, matching: find.text('From Wallet')), findsOneWidget);
+    expect(find.descendant(of: txSheet, matching: find.text('To Wallet')), findsOneWidget);
+    expect(find.descendant(of: txSheet, matching: find.text('Cash')), findsOneWidget);
+    expect(find.descendant(of: txSheet, matching: find.text('Laptop Fund')), findsOneWidget);
+
+    // Enter Rp 400.000 transfer amount and save
+    await tester.tap(find.text('Amount'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4'));
+    await tester.pump();
+    await tester.tap(find.text('000'));
+    await tester.pump();
+    await tester.tap(find.text('0'));
+    await tester.pump();
+    await tester.tap(find.text('0'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save Transaction'));
+    await tester.tap(find.text('Save Transaction'));
+    await tester.pumpAndSettle();
+
+    // Progress updates to 40% (Rp 400.000 / Rp 1.000.000)
+    expect(find.text('40% • Rp 400.000 / Rp 1.000.000'), findsOneWidget);
+
+    // 3. Render HomeScreen in dark theme and verify SavingsGoalsSection & tap-to-edit
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savings Goals'), findsOneWidget);
+    expect(find.text('0/1 reached'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show values'));
+    await tester.pumpAndSettle();
+    expect(find.text('40% • Rp 600.000 remaining'), findsOneWidget);
+
+    // Tap goal tile on HomeScreen -> opens Edit Wallet sheet
+    await tester.ensureVisible(find.text('40% • Rp 600.000 remaining'));
+    await tester.tap(find.text('40% • Rp 600.000 remaining'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Wallet'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
+    // 4. Verify 200% text scaling on narrow 390px mobile viewport causes no overflow on WalletsScreen and HomeScreen
+    for (final screen in <Widget>[const WalletsScreen(), const HomeScreen()]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            databaseProvider.overrideWithValue(testDb),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
+              ),
+              child: child!,
+            ),
+            home: screen,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() => testDb.close());
   });
 }

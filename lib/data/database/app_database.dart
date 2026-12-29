@@ -22,7 +22,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'money_manager_db');
@@ -38,6 +38,10 @@ class AppDatabase extends _$AppDatabase {
       onUpgrade: (m, from, to) async {
         if (from < 2) {
           await m.createTable(budgets);
+        }
+        if (from < 3) {
+          await m.addColumn(wallets, wallets.targetAmountMinor);
+          await m.addColumn(wallets, wallets.targetDate);
         }
       },
       beforeOpen: (details) async {

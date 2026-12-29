@@ -106,6 +106,28 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _targetAmountMinorMeta = const VerificationMeta(
+    'targetAmountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> targetAmountMinor = GeneratedColumn<int>(
+    'target_amount_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> targetDate = GeneratedColumn<DateTime>(
+    'target_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -128,6 +150,8 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     colorValue,
     isArchived,
     sortOrder,
+    targetAmountMinor,
+    targetDate,
     createdAt,
   ];
   @override
@@ -199,6 +223,21 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('target_amount_minor')) {
+      context.handle(
+        _targetAmountMinorMeta,
+        targetAmountMinor.isAcceptableOrUnknown(
+          data['target_amount_minor']!,
+          _targetAmountMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -246,6 +285,14 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      targetAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_amount_minor'],
+      ),
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}target_date'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -268,6 +315,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   final int colorValue;
   final bool isArchived;
   final int sortOrder;
+  final int? targetAmountMinor;
+  final DateTime? targetDate;
   final DateTime createdAt;
   const Wallet({
     required this.id,
@@ -278,6 +327,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     required this.colorValue,
     required this.isArchived,
     required this.sortOrder,
+    this.targetAmountMinor,
+    this.targetDate,
     required this.createdAt,
   });
   @override
@@ -291,6 +342,12 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     map['color_value'] = Variable<int>(colorValue);
     map['is_archived'] = Variable<bool>(isArchived);
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || targetAmountMinor != null) {
+      map['target_amount_minor'] = Variable<int>(targetAmountMinor);
+    }
+    if (!nullToAbsent || targetDate != null) {
+      map['target_date'] = Variable<DateTime>(targetDate);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -305,6 +362,12 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       colorValue: Value(colorValue),
       isArchived: Value(isArchived),
       sortOrder: Value(sortOrder),
+      targetAmountMinor: targetAmountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetAmountMinor),
+      targetDate: targetDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDate),
       createdAt: Value(createdAt),
     );
   }
@@ -325,6 +388,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       colorValue: serializer.fromJson<int>(json['colorValue']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      targetAmountMinor: serializer.fromJson<int?>(json['targetAmountMinor']),
+      targetDate: serializer.fromJson<DateTime?>(json['targetDate']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -340,6 +405,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
       'colorValue': serializer.toJson<int>(colorValue),
       'isArchived': serializer.toJson<bool>(isArchived),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'targetAmountMinor': serializer.toJson<int?>(targetAmountMinor),
+      'targetDate': serializer.toJson<DateTime?>(targetDate),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -353,6 +420,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     int? colorValue,
     bool? isArchived,
     int? sortOrder,
+    Value<int?> targetAmountMinor = const Value.absent(),
+    Value<DateTime?> targetDate = const Value.absent(),
     DateTime? createdAt,
   }) => Wallet(
     id: id ?? this.id,
@@ -363,6 +432,10 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     colorValue: colorValue ?? this.colorValue,
     isArchived: isArchived ?? this.isArchived,
     sortOrder: sortOrder ?? this.sortOrder,
+    targetAmountMinor: targetAmountMinor.present
+        ? targetAmountMinor.value
+        : this.targetAmountMinor,
+    targetDate: targetDate.present ? targetDate.value : this.targetDate,
     createdAt: createdAt ?? this.createdAt,
   );
   Wallet copyWithCompanion(WalletsCompanion data) {
@@ -385,6 +458,12 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           ? data.isArchived.value
           : this.isArchived,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      targetAmountMinor: data.targetAmountMinor.present
+          ? data.targetAmountMinor.value
+          : this.targetAmountMinor,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -400,6 +479,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           ..write('colorValue: $colorValue, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('targetAmountMinor: $targetAmountMinor, ')
+          ..write('targetDate: $targetDate, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -415,6 +496,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     colorValue,
     isArchived,
     sortOrder,
+    targetAmountMinor,
+    targetDate,
     createdAt,
   );
   @override
@@ -429,6 +512,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           other.colorValue == this.colorValue &&
           other.isArchived == this.isArchived &&
           other.sortOrder == this.sortOrder &&
+          other.targetAmountMinor == this.targetAmountMinor &&
+          other.targetDate == this.targetDate &&
           other.createdAt == this.createdAt);
 }
 
@@ -441,6 +526,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
   final Value<int> colorValue;
   final Value<bool> isArchived;
   final Value<int> sortOrder;
+  final Value<int?> targetAmountMinor;
+  final Value<DateTime?> targetDate;
   final Value<DateTime> createdAt;
   const WalletsCompanion({
     this.id = const Value.absent(),
@@ -451,6 +538,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     this.colorValue = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.targetAmountMinor = const Value.absent(),
+    this.targetDate = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   WalletsCompanion.insert({
@@ -462,6 +551,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     required int colorValue,
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.targetAmountMinor = const Value.absent(),
+    this.targetDate = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
        iconCodePoint = Value(iconCodePoint),
@@ -475,6 +566,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     Expression<int>? colorValue,
     Expression<bool>? isArchived,
     Expression<int>? sortOrder,
+    Expression<int>? targetAmountMinor,
+    Expression<DateTime>? targetDate,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -487,6 +580,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       if (colorValue != null) 'color_value': colorValue,
       if (isArchived != null) 'is_archived': isArchived,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (targetAmountMinor != null) 'target_amount_minor': targetAmountMinor,
+      if (targetDate != null) 'target_date': targetDate,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -500,6 +595,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     Value<int>? colorValue,
     Value<bool>? isArchived,
     Value<int>? sortOrder,
+    Value<int?>? targetAmountMinor,
+    Value<DateTime?>? targetDate,
     Value<DateTime>? createdAt,
   }) {
     return WalletsCompanion(
@@ -511,6 +608,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
       colorValue: colorValue ?? this.colorValue,
       isArchived: isArchived ?? this.isArchived,
       sortOrder: sortOrder ?? this.sortOrder,
+      targetAmountMinor: targetAmountMinor ?? this.targetAmountMinor,
+      targetDate: targetDate ?? this.targetDate,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -542,6 +641,12 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (targetAmountMinor.present) {
+      map['target_amount_minor'] = Variable<int>(targetAmountMinor.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<DateTime>(targetDate.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -559,6 +664,8 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
           ..write('colorValue: $colorValue, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('targetAmountMinor: $targetAmountMinor, ')
+          ..write('targetDate: $targetDate, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -2712,6 +2819,8 @@ typedef $$WalletsTableCreateCompanionBuilder =
       required int colorValue,
       Value<bool> isArchived,
       Value<int> sortOrder,
+      Value<int?> targetAmountMinor,
+      Value<DateTime?> targetDate,
       Value<DateTime> createdAt,
     });
 typedef $$WalletsTableUpdateCompanionBuilder =
@@ -2724,6 +2833,8 @@ typedef $$WalletsTableUpdateCompanionBuilder =
       Value<int> colorValue,
       Value<bool> isArchived,
       Value<int> sortOrder,
+      Value<int?> targetAmountMinor,
+      Value<DateTime?> targetDate,
       Value<DateTime> createdAt,
     });
 
@@ -2773,6 +2884,16 @@ class $$WalletsTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get targetAmountMinor => $composableBuilder(
+    column: $table.targetAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2831,6 +2952,16 @@ class $$WalletsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get targetAmountMinor => $composableBuilder(
+    column: $table.targetAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -2880,6 +3011,16 @@ class $$WalletsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  GeneratedColumn<int> get targetAmountMinor => $composableBuilder(
+    column: $table.targetAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
@@ -2920,6 +3061,8 @@ class $$WalletsTableTableManager
                 Value<int> colorValue = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<int?> targetAmountMinor = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => WalletsCompanion(
                 id: id,
@@ -2930,6 +3073,8 @@ class $$WalletsTableTableManager
                 colorValue: colorValue,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
+                targetAmountMinor: targetAmountMinor,
+                targetDate: targetDate,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -2942,6 +3087,8 @@ class $$WalletsTableTableManager
                 required int colorValue,
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<int?> targetAmountMinor = const Value.absent(),
+                Value<DateTime?> targetDate = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => WalletsCompanion.insert(
                 id: id,
@@ -2952,6 +3099,8 @@ class $$WalletsTableTableManager
                 colorValue: colorValue,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
+                targetAmountMinor: targetAmountMinor,
+                targetDate: targetDate,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0

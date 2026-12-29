@@ -103,6 +103,11 @@ final totalNetWorthProvider = Provider<int>((ref) {
   return wallets.fold<int>(0, (sum, w) => sum + w.balanceMinor);
 });
 
+final savingsGoalsProvider = Provider<List<WalletWithBalance>>((ref) {
+  final wallets = ref.watch(walletsProvider).valueOrNull ?? [];
+  return wallets.where((w) => w.hasSavingsGoal).toList();
+});
+
 final expenseCategoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref
       .watch(databaseProvider)

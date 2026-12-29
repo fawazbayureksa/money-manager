@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import '../../../core/utils/date_utils.dart';
 import '../app_database.dart';
 import '../tables.dart';
 
@@ -14,6 +15,35 @@ class WalletWithBalance {
   final Wallet wallet;
   final int balanceMinor;
   final int transactionCount;
+
+  bool get hasSavingsGoal =>
+      wallet.walletType == 'savings' && (wallet.targetAmountMinor ?? 0) > 0;
+
+  double get goalProgress {
+    if (!hasSavingsGoal) return 0.0;
+    return (balanceMinor / wallet.targetAmountMinor!).clamp(0.0, 1.0);
+  }
+
+  int get remainingMinor {
+    if (!hasSavingsGoal) return 0;
+    final target = wallet.targetAmountMinor!;
+    return (target - balanceMinor).clamp(0, target);
+  }
+
+  bool get isGoalReached =>
+      hasSavingsGoal && balanceMinor >= wallet.targetAmountMinor!;
+
+  int? get daysRemaining => daysRemainingFrom(DateTime.now());
+
+  int? daysRemainingFrom(DateTime referenceDate) {
+    final target = wallet.targetDate;
+    if (target == null) return null;
+    final today = AppDateUtils.dateOnly(referenceDate);
+    final deadline = AppDateUtils.dateOnly(target);
+    return DateTime.utc(deadline.year, deadline.month, deadline.day)
+        .difference(DateTime.utc(today.year, today.month, today.day))
+        .inDays;
+  }
 }
 
 @DriftAccessor(tables: [Wallets, Transactions])

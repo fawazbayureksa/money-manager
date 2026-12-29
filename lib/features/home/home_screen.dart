@@ -12,6 +12,7 @@ import '../../data/database/daos/transaction_dao.dart';
 import '../budgets/budget_progress_section.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/transaction_form_sheet.dart';
+import '../wallets/savings_goals_section.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -40,6 +41,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final wallets = ref.watch(walletsProvider).valueOrNull ?? [];
     final dueBills = ref.watch(dueBillsProvider);
     final budgets = ref.watch(currentMonthBudgetsProvider).valueOrNull ?? [];
+    final savingsGoals = ref.watch(savingsGoalsProvider);
 
     final range = AppDateUtils.periodRange(_period, DateTime.now());
     final db = ref.watch(databaseProvider);
@@ -98,6 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: Icon(
                         _searching ? Icons.close_rounded : Icons.search_rounded,
                       ),
@@ -108,11 +111,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         });
                       },
                     ),
-                    _PeriodPill(
-                      period: _period,
-                      onChanged: (p) => setState(() => _period = p),
+                    Flexible(
+                      child: _PeriodPill(
+                        period: _period,
+                        onChanged: (p) => setState(() => _period = p),
+                      ),
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.settings_outlined),
                       onPressed: () {
                         Navigator.of(context).push(
@@ -136,10 +142,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          'Total Net Worth',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.mutedText),
+                        Flexible(
+                          child: Text(
+                            'Total Net Worth',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.mutedText),
+                          ),
                         ),
                         const SizedBox(width: 4),
                         IconButton(
@@ -357,6 +367,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
+            // Savings Goals
+            if (savingsGoals.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SavingsGoalsSection(
+                  goals: savingsGoals,
+                  currency: currency,
+                  hideValues: _hideValues,
+                ),
+              ),
+
             // Activity Header
             SliverToBoxAdapter(
               child: Padding(
@@ -556,10 +576,14 @@ class _PeriodPill extends StatelessWidget {
               child: Icon(_iconFor(period), size: 9, color: colors.transfer),
             ),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(width: 4),
             Icon(
@@ -656,10 +680,14 @@ class _SummaryCard extends StatelessWidget {
                 child: Icon(icon, size: 15, color: accent),
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(fontWeight: FontWeight.w600, color: accent),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600, color: accent),
+                ),
               ),
             ],
           ),

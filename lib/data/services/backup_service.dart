@@ -34,6 +34,8 @@ class BackupService {
                 'colorValue': w.colorValue,
                 'isArchived': w.isArchived,
                 'sortOrder': w.sortOrder,
+                'targetAmountMinor': w.targetAmountMinor,
+                'targetDate': w.targetDate?.toIso8601String(),
                 'createdAt': w.createdAt.toIso8601String(),
               })
           .toList(),
@@ -244,6 +246,12 @@ class BackupService {
                 colorValue: w['colorValue'] as int,
                 isArchived: Value(w['isArchived'] as bool),
                 sortOrder: Value(w['sortOrder'] as int),
+                targetAmountMinor: Value(w['targetAmountMinor'] as int?),
+                targetDate: Value(
+                  w['targetDate'] != null
+                      ? DateTime.parse(w['targetDate'] as String)
+                      : null,
+                ),
                 createdAt: Value(DateTime.parse(w['createdAt'] as String)),
               ),
             );
