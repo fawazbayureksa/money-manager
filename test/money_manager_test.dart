@@ -730,6 +730,7 @@ void main() {
     }
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await testDb.close();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() => testDb.close());
   });
 }
