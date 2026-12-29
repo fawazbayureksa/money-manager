@@ -13,6 +13,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/services/backup_service.dart';
 import '../categories/categories_screen.dart';
+import 'app_mode_onboarding_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -20,6 +21,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final flags = ref.watch(featureFlagsProvider);
     final colors = context.appColors;
 
     return Scaffold(
@@ -27,6 +29,51 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          _SectionLabel(title: 'App Mode'),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(
+                    settings.fullModeEnabled
+                        ? Icons.dashboard_customize_outlined
+                        : Icons.account_balance_wallet_outlined,
+                  ),
+                  title: const Text('Full Mode'),
+                  subtitle: Text(
+                    settings.fullModeEnabled
+                        ? 'Active • Budgets, Recurring Bills & Savings Goals enabled'
+                        : 'Off (Simple Mode / Lite) • Essential tracking only',
+                  ),
+                  value: settings.fullModeEnabled,
+                  onChanged: (enabled) {
+                    ref
+                        .read(settingsProvider.notifier)
+                        .setFullModeEnabled(enabled);
+                  },
+                ),
+                Divider(height: 1, color: colors.cardBorder),
+                ListTile(
+                  leading: const Icon(Icons.info_outline_rounded),
+                  title: const Text('Compare Simple & Full Mode'),
+                  subtitle: const Text(
+                    'Review what each mode includes or switch step-by-step',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      builder: (_) =>
+                          const AppModeOnboardingSheet(isFirstInstall: false),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
           _SectionLabel(title: 'Preferences'),
           Card(
             child: Column(
@@ -64,65 +111,67 @@ class SettingsScreen extends ConsumerWidget {
               onChanged: (enabled) => _toggleAppLock(context, ref, enabled),
             ),
           ),
-          const SizedBox(height: 20),
-          _SectionLabel(title: 'Bill Reminders'),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.notifications_active_outlined),
-                  title: const Text('Interactive Bill Reminders'),
-                  subtitle: const Text(
-                    'Pay or snooze due bills right from notifications',
+          if (flags.enableRecurringBills) ...[
+            const SizedBox(height: 20),
+            _SectionLabel(title: 'Bill Reminders'),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('Interactive Bill Reminders'),
+                    subtitle: const Text(
+                      'Pay or snooze due bills right from notifications',
+                    ),
+                    value: settings.billRemindersEnabled,
+                    onChanged: (enabled) =>
+                        _toggleBillReminders(context, ref, enabled),
                   ),
-                  value: settings.billRemindersEnabled,
-                  onChanged: (enabled) =>
-                      _toggleBillReminders(context, ref, enabled),
-                ),
-                Divider(height: 1, color: colors.cardBorder),
-                ListTile(
-                  leading: const Icon(Icons.access_time_rounded),
-                  title: const Text('Reminder Time'),
-                  subtitle: Text(
-                    _formatReminderTime(
+                  Divider(height: 1, color: colors.cardBorder),
+                  ListTile(
+                    leading: const Icon(Icons.access_time_rounded),
+                    title: const Text('Reminder Time'),
+                    subtitle: Text(
+                      _formatReminderTime(
+                        settings.billReminderHour,
+                        settings.billReminderMinute,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _pickReminderTime(
+                      context,
+                      ref,
                       settings.billReminderHour,
                       settings.billReminderMinute,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _pickReminderTime(
-                    context,
-                    ref,
-                    settings.billReminderHour,
-                    settings.billReminderMinute,
+                  Divider(height: 1, color: colors.cardBorder),
+                  ListTile(
+                    leading: const Icon(Icons.event_available_outlined),
+                    title: const Text('Notify Before'),
+                    subtitle: Text(
+                      _daysBeforeLabel(settings.billReminderDaysBefore),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _pickDaysBefore(
+                      context,
+                      ref,
+                      settings.billReminderDaysBefore,
+                    ),
                   ),
-                ),
-                Divider(height: 1, color: colors.cardBorder),
-                ListTile(
-                  leading: const Icon(Icons.event_available_outlined),
-                  title: const Text('Notify Before'),
-                  subtitle: Text(
-                    _daysBeforeLabel(settings.billReminderDaysBefore),
+                  Divider(height: 1, color: colors.cardBorder),
+                  ListTile(
+                    leading: const Icon(Icons.send_rounded),
+                    title: const Text('Send Test Notification'),
+                    subtitle: const Text(
+                      'Preview Pay Now & Snooze 1 Day actions',
+                    ),
+                    onTap: () => _sendTestNotification(context, ref),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _pickDaysBefore(
-                    context,
-                    ref,
-                    settings.billReminderDaysBefore,
-                  ),
-                ),
-                Divider(height: 1, color: colors.cardBorder),
-                ListTile(
-                  leading: const Icon(Icons.send_rounded),
-                  title: const Text('Send Test Notification'),
-                  subtitle: const Text(
-                    'Preview Pay Now & Snooze 1 Day actions',
-                  ),
-                  onTap: () => _sendTestNotification(context, ref),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 20),
           _SectionLabel(title: 'Data & Categories'),
           Card(
@@ -348,7 +397,7 @@ class SettingsScreen extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Test notification sent — expand it to try Pay Now or Snooze.',
+            'Test notification sent. Expand it to try Pay Now or Snooze.',
           ),
         ),
       );

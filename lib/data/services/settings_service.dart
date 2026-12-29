@@ -15,6 +15,8 @@ class AppSettings {
     this.billReminderHour = 9,
     this.billReminderMinute = 0,
     this.billReminderDaysBefore = 1,
+    this.fullModeEnabled = false,
+    this.hasSeenModeOnboarding = false,
   });
 
   final String currencyCode;
@@ -27,6 +29,8 @@ class AppSettings {
   final int billReminderHour;
   final int billReminderMinute;
   final int billReminderDaysBefore;
+  final bool fullModeEnabled;
+  final bool hasSeenModeOnboarding;
 
   CurrencyPreset get currency => currencyPresetByCode(currencyCode);
 
@@ -42,6 +46,8 @@ class AppSettings {
     int? billReminderHour,
     int? billReminderMinute,
     int? billReminderDaysBefore,
+    bool? fullModeEnabled,
+    bool? hasSeenModeOnboarding,
   }) {
     return AppSettings(
       currencyCode: currencyCode ?? this.currencyCode,
@@ -57,6 +63,9 @@ class AppSettings {
       billReminderMinute: billReminderMinute ?? this.billReminderMinute,
       billReminderDaysBefore:
           billReminderDaysBefore ?? this.billReminderDaysBefore,
+      fullModeEnabled: fullModeEnabled ?? this.fullModeEnabled,
+      hasSeenModeOnboarding:
+          hasSeenModeOnboarding ?? this.hasSeenModeOnboarding,
     );
   }
 }
@@ -82,6 +91,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
             billReminderMinute: _prefs.getInt(_keyBillReminderMinute) ?? 0,
             billReminderDaysBefore:
                 _prefs.getInt(_keyBillReminderDaysBefore) ?? 1,
+            fullModeEnabled: _prefs.getBool(_keyFullModeEnabled) ?? false,
+            hasSeenModeOnboarding:
+                _prefs.getBool(_keyHasSeenModeOnboarding) ?? false,
           ),
         );
 
@@ -95,6 +107,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   static const _keyBillReminderHour = 'bill_reminder_hour';
   static const _keyBillReminderMinute = 'bill_reminder_minute';
   static const _keyBillReminderDaysBefore = 'bill_reminder_days_before';
+  static const _keyFullModeEnabled = 'full_mode_enabled';
+  static const _keyHasSeenModeOnboarding = 'has_seen_mode_onboarding';
 
   final SharedPreferences _prefs;
 
@@ -158,5 +172,23 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   Future<void> setBillReminderDaysBefore(int days) async {
     await _prefs.setInt(_keyBillReminderDaysBefore, days);
     state = state.copyWith(billReminderDaysBefore: days);
+  }
+
+  Future<void> setFullModeEnabled(bool enabled) async {
+    await _prefs.setBool(_keyFullModeEnabled, enabled);
+    await _prefs.setBool(_keyHasSeenModeOnboarding, true);
+    state = state.copyWith(
+      fullModeEnabled: enabled,
+      hasSeenModeOnboarding: true,
+    );
+  }
+
+  Future<void> completeModeOnboarding({required bool fullModeEnabled}) async {
+    await _prefs.setBool(_keyFullModeEnabled, fullModeEnabled);
+    await _prefs.setBool(_keyHasSeenModeOnboarding, true);
+    state = state.copyWith(
+      fullModeEnabled: fullModeEnabled,
+      hasSeenModeOnboarding: true,
+    );
   }
 }

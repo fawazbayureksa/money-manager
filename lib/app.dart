@@ -9,6 +9,7 @@ import 'data/services/notification_service.dart';
 import 'features/home/home_screen.dart';
 import 'features/recurring_bills/recurring_bills_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/settings/app_mode_onboarding_sheet.dart';
 import 'features/transactions/transaction_form_sheet.dart';
 import 'features/wallets/wallets_screen.dart';
 
@@ -41,6 +42,7 @@ class _AppShellState extends ConsumerState<AppShell>
   int _index = 0;
   bool _isLocked = false;
   bool _isAuthenticating = false;
+  bool _isShowingModeOnboarding = false;
   StreamSubscription<void>? _openBillsSub;
   StreamSubscription<NotificationActionFeedback>? _feedbackSub;
 
@@ -54,19 +56,40 @@ class _AppShellState extends ConsumerState<AppShell>
       _initNotifications();
       if (_isLocked) {
         _unlock();
+      } else {
+        _maybeShowModeOnboarding();
       }
     });
+  }
+
+  Future<void> _maybeShowModeOnboarding() async {
+    if (!mounted || _isLocked || _isShowingModeOnboarding) return;
+    if (ref.read(settingsProvider).hasSeenModeOnboarding) return;
+    _isShowingModeOnboarding = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        isDismissible: false,
+        enableDrag: false,
+        builder: (_) => const AppModeOnboardingSheet(isFirstInstall: true),
+      );
+    } finally {
+      _isShowingModeOnboarding = false;
+    }
   }
 
   Future<void> _initNotifications() async {
     final notifier = ref.read(notificationServiceProvider);
     await notifier.initialize();
     if (!mounted) return;
-    if (notifier.consumePendingOpenBills()) {
+    if (notifier.consumePendingOpenBills() &&
+        ref.read(featureFlagsProvider).enableRecurringBills) {
       setState(() => _index = 2);
     }
     _openBillsSub = notifier.onOpenBills.listen((_) {
-      if (mounted) {
+      if (mounted && ref.read(featureFlagsProvider).enableRecurringBills) {
         setState(() => _index = 2);
       }
     });
@@ -119,6 +142,9 @@ class _AppShellState extends ConsumerState<AppShell>
       final ok = await ref.read(biometricAuthServiceProvider).authenticate();
       if (mounted && ok) {
         setState(() => _isLocked = false);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _maybeShowModeOnboarding();
+        });
       }
     } finally {
       if (mounted) {
@@ -137,16 +163,28 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final flags = ref.watch(featureFlagsProvider);
     final dueCount = ref.watch(dueBillsProvider).length;
     final appLockEnabled = ref.watch(
       settingsProvider.select((s) => s.appLockEnabled),
     );
     final showLockOverlay = _isLocked && appLockEnabled;
+    final effectiveIndex =
+        (!flags.enableRecurringBills && _index == 2) ? 0 : _index;
 
+    ref.listen(
+      featureFlagsProvider.select((f) => f.enableRecurringBills),
+      (_, enabled) {
+        if (!enabled && _index == 2) {
+          setState(() => _index = 0);
+        }
+      },
+    );
     ref.listen(activeBillsProvider, (_, _) => _syncReminders());
     ref.listen(
       settingsProvider.select(
         (s) => (
+          s.fullModeEnabled,
           s.billRemindersEnabled,
           s.billReminderHour,
           s.billReminderMinute,
@@ -162,7 +200,7 @@ class _AppShellState extends ConsumerState<AppShell>
         Scaffold(
       extendBody: true,
       body: IndexedStack(
-        index: _index,
+        index: effectiveIndex,
         children: _screens,
       ),
       bottomNavigationBar: SafeArea(
@@ -192,29 +230,31 @@ class _AppShellState extends ConsumerState<AppShell>
                     _DockItem(
                       icon: Icons.receipt_long_rounded,
                       label: 'Home',
-                      selected: _index == 0,
+                      selected: effectiveIndex == 0,
                       onTap: () => setState(() => _index = 0),
                     ),
                     const SizedBox(width: 4),
                     _DockItem(
                       icon: Icons.account_balance_wallet_rounded,
                       label: 'Wallets',
-                      selected: _index == 1,
+                      selected: effectiveIndex == 1,
                       onTap: () => setState(() => _index = 1),
                     ),
-                    const SizedBox(width: 4),
-                    _DockItem(
-                      icon: Icons.event_repeat_rounded,
-                      label: 'Bills',
-                      badgeCount: dueCount,
-                      selected: _index == 2,
-                      onTap: () => setState(() => _index = 2),
-                    ),
+                    if (flags.enableRecurringBills) ...[
+                      const SizedBox(width: 4),
+                      _DockItem(
+                        icon: Icons.event_repeat_rounded,
+                        label: 'Bills',
+                        badgeCount: dueCount,
+                        selected: effectiveIndex == 2,
+                        onTap: () => setState(() => _index = 2),
+                      ),
+                    ],
                     const SizedBox(width: 4),
                     _DockItem(
                       icon: Icons.bar_chart_rounded,
                       label: 'Reports',
-                      selected: _index == 3,
+                      selected: effectiveIndex == 3,
                       onTap: () => setState(() => _index = 3),
                     ),
                   ],

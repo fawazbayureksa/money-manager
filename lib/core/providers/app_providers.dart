@@ -23,6 +23,23 @@ final settingsProvider =
   return SettingsNotifier(prefs);
 });
 
+class FeatureFlags {
+  const FeatureFlags({required this.isFullMode});
+
+  final bool isFullMode;
+
+  bool get enableBudgets => isFullMode;
+  bool get enableRecurringBills => isFullMode;
+  bool get enableSavingsGoals => isFullMode;
+}
+
+final featureFlagsProvider = Provider<FeatureFlags>((ref) {
+  final fullMode = ref.watch(
+    settingsProvider.select((s) => s.fullModeEnabled),
+  );
+  return FeatureFlags(isFullMode: fullMode);
+});
+
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);

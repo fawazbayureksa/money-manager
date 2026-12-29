@@ -6,12 +6,14 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:money_manager/app.dart';
 import 'package:money_manager/core/constants/app_constants.dart';
 import 'package:money_manager/core/providers/app_providers.dart';
 import 'package:money_manager/core/theme/app_theme.dart';
 import 'package:money_manager/core/utils/currency_formatter.dart';
 import 'package:money_manager/core/utils/date_utils.dart';
 import 'package:money_manager/data/database/app_database.dart';
+import 'package:money_manager/data/database/daos/bill_dao.dart';
 import 'package:money_manager/data/services/backup_service.dart';
 import 'package:money_manager/data/services/notification_service.dart';
 import 'package:money_manager/data/services/settings_service.dart';
@@ -19,6 +21,19 @@ import 'package:money_manager/features/home/home_screen.dart';
 import 'package:money_manager/features/transactions/transaction_form_sheet.dart';
 import 'package:money_manager/features/wallets/wallets_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _NoOpNotificationService extends NotificationService {
+  _NoOpNotificationService(super.db);
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> syncBillReminders({
+    required List<RecurringBillDetail> bills,
+    required AppSettings settings,
+  }) async {}
+}
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -579,7 +594,11 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    SharedPreferences.setMockInitialValues({'currency_code': 'IDR'});
+    SharedPreferences.setMockInitialValues({
+      'currency_code': 'IDR',
+      'full_mode_enabled': true,
+      'has_seen_mode_onboarding': true,
+    });
     final prefs = await SharedPreferences.getInstance();
 
     final testDb = AppDatabase.forTesting(NativeDatabase.memory());
@@ -728,6 +747,123 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() => testDb.close());
+  });
+
+  test('SettingsNotifier defaults to Simple Mode (Lite) and persists mode onboarding', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    final notifier = SettingsNotifier(prefs);
+    expect(notifier.state.fullModeEnabled, isFalse);
+    expect(notifier.state.hasSeenModeOnboarding, isFalse);
+
+    await notifier.completeModeOnboarding(fullModeEnabled: true);
+    expect(notifier.state.fullModeEnabled, isTrue);
+    expect(notifier.state.hasSeenModeOnboarding, isTrue);
+
+    final reloaded = SettingsNotifier(prefs);
+    expect(reloaded.state.fullModeEnabled, isTrue);
+    expect(reloaded.state.hasSeenModeOnboarding, isTrue);
+
+    await reloaded.setFullModeEnabled(false);
+    expect(reloaded.state.fullModeEnabled, isFalse);
+    expect(reloaded.state.hasSeenModeOnboarding, isTrue);
+  });
+
+  testWidgets('First install shows 2-step Simple/Full Mode hint and Settings toggle switches modes safely', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // Fresh install: no preferences saved yet -> Simple (Lite) Mode active & onboarding shown
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final testDb = AppDatabase.forTesting(NativeDatabase.memory());
+    final noOpNotif = _NoOpNotificationService(testDb);
+    addTearDown(noOpNotif.dispose);
+
+    // Seed a savings goal so we can verify it is hidden in Simple Mode and preserved when Full Mode is enabled
+    await testDb.walletDao.createWallet(
+      WalletsCompanion.insert(
+        name: 'Holiday Fund',
+        walletType: const Value('savings'),
+        initialBalanceMinor: const Value(50000),
+        iconCodePoint: Icons.savings_rounded.codePoint,
+        colorValue: 0xFF0D9488,
+        targetAmountMinor: const Value(100000),
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(testDb),
+          notificationServiceProvider.overrideWithValue(noOpNotif),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          home: const AppShell(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Step 1 of 2 onboarding sheet appears automatically on first install
+    expect(find.text('Step 1 of 2'), findsOneWidget);
+    expect(find.text('Simple Mode (Lite) active by default'), findsOneWidget);
+    expect(find.text('Next: Choose Mode'), findsOneWidget);
+
+    // Advance to Step 2 of 2
+    await tester.tap(find.text('Next: Choose Mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 2'), findsOneWidget);
+    expect(find.text('Use Simple Mode'), findsOneWidget);
+
+    // Confirm Simple Mode first
+    await tester.tap(find.text('Use Simple Mode'));
+    await tester.pumpAndSettle();
+
+    // Verify Simple Mode UI: no Bills tab in dock, no Monthly Budgets, no Savings Goals on Home
+    expect(find.byTooltip('Bills'), findsNothing);
+    expect(find.text('Monthly Budgets'), findsNothing);
+    expect(find.text('Savings Goals'), findsNothing);
+
+    // Open Settings and verify Bill Reminders section is hidden in Simple Mode
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.text('APP MODE'), findsOneWidget);
+    expect(find.text('Full Mode'), findsOneWidget);
+    expect(find.text('Interactive Bill Reminders'), findsNothing);
+
+    // Toggle Full Mode ON in Settings
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Full Mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Interactive Bill Reminders'), findsOneWidget);
+
+    // Open Compare Simple & Full Mode guide from Settings and confirm Full Mode
+    await tester.tap(find.text('Compare Simple & Full Mode'));
+    await tester.pumpAndSettle();
+    expect(find.text('Two ways to use Rexxflow'), findsOneWidget);
+    await tester.tap(find.text('Next: Choose Mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activate Full Mode'));
+    await tester.pumpAndSettle();
+
+    // Return to AppShell -> Bills tab, Monthly Budgets, and preserved Savings Goals now appear
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Bills'), findsOneWidget);
+    expect(find.text('Monthly Budgets'), findsOneWidget);
+    expect(find.text('Savings Goals'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));

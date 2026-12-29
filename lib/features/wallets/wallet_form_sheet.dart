@@ -81,6 +81,7 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
   @override
   Widget build(BuildContext context) {
     final currency = ref.watch(settingsProvider).currency;
+    final flags = ref.watch(featureFlagsProvider);
     final isEdit = widget.existing != null;
     final accentColor = Color(_colorValue);
 
@@ -191,8 +192,9 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                       ),
                       const SizedBox(height: 12),
 
-                      // Optional Savings Goal Section (only for 'savings' wallets)
-                      if (_walletType == 'savings') ...[
+                      // Optional Savings Goal Section (only for 'savings' wallets in Full Mode)
+                      if (flags.enableSavingsGoals &&
+                          _walletType == 'savings') ...[
                         _SavingsGoalFormSection(
                           targetAmountText: _targetAmountText,
                           targetDate: _targetDate,
@@ -290,23 +292,29 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
     final initialMinor =
         CurrencyFormatter.parseToMinor(_amountText, currency);
 
+    final enableSavingsGoals = ref.read(featureFlagsProvider).enableSavingsGoals;
     int? targetMinor;
     DateTime? targetDate;
     if (_walletType == 'savings') {
-      final hasAmountInput = _targetAmountText != '0';
-      final parsedTarget = hasAmountInput
-          ? CurrencyFormatter.parseToMinor(_targetAmountText, currency)
-          : 0;
-      if ((hasAmountInput && parsedTarget <= 0) ||
-          (_targetDate != null && parsedTarget <= 0)) {
-        setState(() {
-          _goalErrorText = 'Enter a target amount greater than 0';
-        });
-        return;
-      }
-      if (parsedTarget > 0) {
-        targetMinor = parsedTarget;
-        targetDate = _targetDate;
+      if (enableSavingsGoals) {
+        final hasAmountInput = _targetAmountText != '0';
+        final parsedTarget = hasAmountInput
+            ? CurrencyFormatter.parseToMinor(_targetAmountText, currency)
+            : 0;
+        if ((hasAmountInput && parsedTarget <= 0) ||
+            (_targetDate != null && parsedTarget <= 0)) {
+          setState(() {
+            _goalErrorText = 'Enter a target amount greater than 0';
+          });
+          return;
+        }
+        if (parsedTarget > 0) {
+          targetMinor = parsedTarget;
+          targetDate = _targetDate;
+        }
+      } else if (widget.existing != null) {
+        targetMinor = widget.existing!.targetAmountMinor;
+        targetDate = widget.existing!.targetDate;
       }
     }
 

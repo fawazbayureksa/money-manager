@@ -34,6 +34,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
     );
     final netWorth = ref.watch(totalNetWorthProvider);
     final currency = ref.watch(settingsProvider).currency;
+    final flags = ref.watch(featureFlagsProvider);
     final colors = context.appColors;
 
     return Scaffold(
@@ -141,8 +142,11 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                     item: item,
                     currency: currency,
                     hideValues: _hideValues,
+                    showSavingsGoal: flags.enableSavingsGoals,
                     onEdit: () => _openForm(context, existing: item),
-                    onTopUp: item.hasSavingsGoal && !item.wallet.isArchived
+                    onTopUp: flags.enableSavingsGoals &&
+                            item.hasSavingsGoal &&
+                            !item.wallet.isArchived
                         ? () => _openTopUp(context, item)
                         : null,
                     onDeleteOrArchive: () => _confirmDeleteOrArchive(context, item),
@@ -254,12 +258,14 @@ class _WalletCard extends StatelessWidget {
     required this.hideValues,
     required this.onEdit,
     required this.onDeleteOrArchive,
+    this.showSavingsGoal = true,
     this.onTopUp,
   });
 
   final WalletWithBalance item;
   final CurrencyPreset currency;
   final bool hideValues;
+  final bool showSavingsGoal;
   final VoidCallback onEdit;
   final VoidCallback onDeleteOrArchive;
   final VoidCallback? onTopUp;
@@ -274,7 +280,7 @@ class _WalletCard extends StatelessWidget {
     final w = item.wallet;
     final color = Color(w.colorValue);
     final colors = context.appColors;
-    final hasGoal = item.hasSavingsGoal;
+    final hasGoal = showSavingsGoal && item.hasSavingsGoal;
     final barColor = item.isGoalReached ? colors.income : color;
     final pctText = '${(item.goalProgress * 100).round()}%';
 

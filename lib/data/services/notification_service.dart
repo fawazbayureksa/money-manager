@@ -363,7 +363,7 @@ class NotificationService {
     if (kIsWeb) return;
 
     await _plugin.cancelAll();
-    if (!settings.billRemindersEnabled) return;
+    if (!settings.billRemindersEnabled || !settings.fullModeEnabled) return;
 
     final currency = settings.currency;
     final details = _buildBillNotificationDetails();

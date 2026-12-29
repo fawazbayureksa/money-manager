@@ -36,6 +36,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final flags = ref.watch(featureFlagsProvider);
     final currency = ref.watch(settingsProvider).currency;
     final netWorth = ref.watch(totalNetWorthProvider);
     final wallets = ref.watch(walletsProvider).valueOrNull ?? [];
@@ -255,7 +256,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
 
             // Due Bills Alert Banner
-            if (dueBills.isNotEmpty)
+            if (flags.enableRecurringBills && dueBills.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
@@ -359,16 +360,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
 
             // Monthly Budgets
-            SliverToBoxAdapter(
-              child: BudgetProgressSection(
-                budgets: budgets,
-                currency: currency,
-                hideValues: _hideValues,
+            if (flags.enableBudgets)
+              SliverToBoxAdapter(
+                child: BudgetProgressSection(
+                  budgets: budgets,
+                  currency: currency,
+                  hideValues: _hideValues,
+                ),
               ),
-            ),
 
             // Savings Goals
-            if (savingsGoals.isNotEmpty)
+            if (flags.enableSavingsGoals && savingsGoals.isNotEmpty)
               SliverToBoxAdapter(
                 child: SavingsGoalsSection(
                   goals: savingsGoals,

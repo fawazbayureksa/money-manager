@@ -32,6 +32,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final flags = ref.watch(featureFlagsProvider);
     final currency = ref.watch(settingsProvider).currency;
     final db = ref.watch(databaseProvider);
     final range = AppDateUtils.periodRange(_period, _anchor);
@@ -356,8 +357,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
 
-            // Monthly Budgets (Expense mode)
-            if (_txType == 'expense')
+            // Monthly Budgets (Expense mode, Full Mode only)
+            if (flags.enableBudgets && _txType == 'expense')
               SliverToBoxAdapter(
                 child: StreamBuilder<List<BudgetProgress>>(
                   stream: budgetStream,
