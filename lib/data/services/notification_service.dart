@@ -24,8 +24,7 @@ const String _kChannelName = 'Recurring Bill Reminders';
 const String _kChannelDescription =
     'Interactive reminders for upcoming and due recurring bills';
 
-/// Background isolate handler for interactive notification action buttons
-/// ("Pay Now" and "Snooze 1 Day") when the app is backgrounded or terminated.
+/// Background isolate entry point for "Pay Now" and "Snooze 1 Day" actions.
 @pragma('vm:entry-point')
 Future<void> notificationTapBackground(NotificationResponse response) async {
   await NotificationService.handleBackgroundAction(response);
@@ -261,7 +260,6 @@ class NotificationService {
       return;
     }
 
-    // Body tap -> open Recurring Bills tab.
     _openBillsController.add(null);
   }
 
@@ -341,9 +339,7 @@ class NotificationService {
     );
     if (scheduled.isAfter(current)) return scheduled;
 
-    // If the configured "daysBefore" reminder already passed, but the bill is
-    // still due today or overdue, schedule for today's reminder time if it
-    // hasn't passed yet.
+    // If daysBefore passed while bill is still due, schedule today if time is ahead.
     final todayScheduled = DateTime(
       current.year,
       current.month,

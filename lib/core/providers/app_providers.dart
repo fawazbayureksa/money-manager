@@ -64,8 +64,7 @@ final autoBackupRunnerProvider = Provider<AutoBackupRunner>((ref) {
   return AutoBackupRunner(ref);
 });
 
-/// Coordinates daily automatic backups and manual backup-to-folder runs
-/// while preventing concurrent writes.
+/// Prevents concurrent writes between automatic daily and manual folder backups.
 class AutoBackupRunner {
   AutoBackupRunner(this._ref);
 

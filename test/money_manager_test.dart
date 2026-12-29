@@ -603,7 +603,6 @@ void main() {
 
     final testDb = AppDatabase.forTesting(NativeDatabase.memory());
 
-    // Give Cash wallet (id 1) Rp 2.000.000 so we can top up a goal
     await testDb.transactionDao.createTransaction(
       TransactionsCompanion.insert(
         txType: 'income',
@@ -613,7 +612,6 @@ void main() {
       ),
     );
 
-    // 1. Test WalletFormSheet creating a savings goal in light theme
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -628,22 +626,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Open Add Wallet sheet
     await tester.tap(find.byTooltip('Add Wallet'));
     await tester.pumpAndSettle();
 
-    // Select 'Savings' wallet type -> reveals Savings Goal (Optional)
     expect(find.text('Savings Goal (Optional)'), findsNothing);
     await tester.tap(find.text('Savings'));
     await tester.pumpAndSettle();
     expect(find.text('Savings Goal (Optional)'), findsOneWidget);
     expect(find.text('Not set'), findsOneWidget);
 
-    // Enter name
     await tester.enterText(find.byType(TextFormField).first, 'Laptop Fund');
     await tester.pumpAndSettle();
 
-    // Open Target Amount keypad and enter 1000000 (1 + 000 + 000)
     await tester.tap(find.text('Target Amount'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1').last);
@@ -654,19 +648,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rp 1.000.000'), findsOneWidget);
 
-    // Scroll to Save Wallet and tap
     await tester.ensureVisible(find.text('Save Wallet'));
     await tester.tap(find.text('Save Wallet'));
     await tester.pumpAndSettle();
 
-    // Verify savings goal card renders on WalletsScreen and unhide values
     expect(find.text('Laptop Fund'), findsOneWidget);
     expect(find.text('Top Up'), findsOneWidget);
     await tester.tap(find.byTooltip('Show values'));
     await tester.pumpAndSettle();
     expect(find.text('0% • Rp 0 / Rp 1.000.000'), findsOneWidget);
 
-    // 2. Tap Top Up -> opens TransactionFormSheet pre-configured as Transfer to Laptop Fund
     await tester.tap(find.text('Top Up'));
     await tester.pumpAndSettle();
     final txSheet = find.byType(TransactionFormSheet);
@@ -676,7 +667,6 @@ void main() {
     expect(find.descendant(of: txSheet, matching: find.text('Cash')), findsOneWidget);
     expect(find.descendant(of: txSheet, matching: find.text('Laptop Fund')), findsOneWidget);
 
-    // Enter Rp 400.000 transfer amount and save
     await tester.tap(find.text('Amount'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('4'));
@@ -692,10 +682,8 @@ void main() {
     await tester.tap(find.text('Save Transaction'));
     await tester.pumpAndSettle();
 
-    // Progress updates to 40% (Rp 400.000 / Rp 1.000.000)
     expect(find.text('40% • Rp 400.000 / Rp 1.000.000'), findsOneWidget);
 
-    // 3. Render HomeScreen in dark theme and verify SavingsGoalsSection & tap-to-edit
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -716,7 +704,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('40% • Rp 600.000 remaining'), findsOneWidget);
 
-    // Tap goal tile on HomeScreen -> opens Edit Wallet sheet
     await tester.ensureVisible(find.text('40% • Rp 600.000 remaining'));
     await tester.tap(find.text('40% • Rp 600.000 remaining'));
     await tester.pumpAndSettle();
@@ -724,7 +711,6 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
 
-    // 4. Verify 200% text scaling on narrow 390px mobile viewport causes no overflow on WalletsScreen and HomeScreen
     for (final screen in <Widget>[const WalletsScreen(), const HomeScreen()]) {
       await tester.pumpWidget(
         ProviderScope(
@@ -782,14 +768,13 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    // Fresh install: no preferences saved yet -> Simple (Lite) Mode active & onboarding shown
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final testDb = AppDatabase.forTesting(NativeDatabase.memory());
     final noOpNotif = _NoOpNotificationService(testDb);
     addTearDown(noOpNotif.dispose);
 
-    // Seed a savings goal so we can verify it is hidden in Simple Mode and preserved when Full Mode is enabled
+    // Seed a goal to verify Simple Mode hides it without deleting saved goal data.
     await testDb.walletDao.createWallet(
       WalletsCompanion.insert(
         name: 'Holiday Fund',
@@ -817,39 +802,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Step 1 of 2 onboarding sheet appears automatically on first install
     expect(find.text('Step 1 of 2'), findsOneWidget);
     expect(find.text('Simple Mode (Lite) active by default'), findsOneWidget);
     expect(find.text('Next: Choose Mode'), findsOneWidget);
 
-    // Advance to Step 2 of 2
     await tester.tap(find.text('Next: Choose Mode'));
     await tester.pumpAndSettle();
     expect(find.text('Step 2 of 2'), findsOneWidget);
     expect(find.text('Use Simple Mode'), findsOneWidget);
 
-    // Confirm Simple Mode first
     await tester.tap(find.text('Use Simple Mode'));
     await tester.pumpAndSettle();
 
-    // Verify Simple Mode UI: no Bills tab in dock, no Monthly Budgets, no Savings Goals on Home
     expect(find.byTooltip('Bills'), findsNothing);
     expect(find.text('Monthly Budgets'), findsNothing);
     expect(find.text('Savings Goals'), findsNothing);
 
-    // Open Settings and verify Bill Reminders section is hidden in Simple Mode
     await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pumpAndSettle();
-    expect(find.text('APP MODE'), findsOneWidget);
+    expect(find.text('App Mode'), findsOneWidget);
     expect(find.text('Full Mode'), findsOneWidget);
     expect(find.text('Interactive Bill Reminders'), findsNothing);
 
-    // Toggle Full Mode ON in Settings
     await tester.tap(find.widgetWithText(SwitchListTile, 'Full Mode'));
     await tester.pumpAndSettle();
     expect(find.text('Interactive Bill Reminders'), findsOneWidget);
 
-    // Open Compare Simple & Full Mode guide from Settings and confirm Full Mode
     await tester.tap(find.text('Compare Simple & Full Mode'));
     await tester.pumpAndSettle();
     expect(find.text('Two ways to use Rexxflow'), findsOneWidget);
@@ -858,7 +836,6 @@ void main() {
     await tester.tap(find.text('Activate Full Mode'));
     await tester.pumpAndSettle();
 
-    // Return to AppShell -> Bills tab, Monthly Budgets, and preserved Savings Goals now appear
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byTooltip('Bills'), findsOneWidget);

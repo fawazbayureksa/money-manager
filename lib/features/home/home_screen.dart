@@ -64,7 +64,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            // Top Header
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -102,6 +101,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      tooltip:
+                          _searching ? 'Close search' : 'Search transactions',
                       icon: Icon(
                         _searching ? Icons.close_rounded : Icons.search_rounded,
                       ),
@@ -120,6 +121,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      tooltip: 'Settings',
                       icon: const Icon(Icons.settings_outlined),
                       onPressed: () {
                         Navigator.of(context).push(
@@ -134,7 +136,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Net Worth + Mini Wallet Strip
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -165,8 +166,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
+                            minWidth: 44,
+                            minHeight: 44,
                           ),
                           onPressed: () {
                             setState(() => _hideValues = !_hideValues);
@@ -255,7 +256,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Due Bills Alert Banner
             if (flags.enableRecurringBills && dueBills.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -315,7 +315,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
 
-            // Income / Expense Summary Cards
             SliverToBoxAdapter(
               child: StreamBuilder<PeriodSummary>(
                 stream: summaryStream,
@@ -359,7 +358,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Monthly Budgets
             if (flags.enableBudgets)
               SliverToBoxAdapter(
                 child: BudgetProgressSection(
@@ -369,7 +367,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
 
-            // Savings Goals
             if (flags.enableSavingsGoals && savingsGoals.isNotEmpty)
               SliverToBoxAdapter(
                 child: SavingsGoalsSection(
@@ -379,7 +376,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
 
-            // Activity Header
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
@@ -391,15 +387,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            // Grouped Transaction List
             StreamBuilder<List<TransactionDetail>>(
               stream: txStream,
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(
+                        child: Text(
+                          'Could not load transactions. Reopen the app or restore from backup.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colors.expense),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 if (!snapshot.hasData) {
                   return const SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading transactions',
+                        ),
+                      ),
                     ),
                   );
                 }

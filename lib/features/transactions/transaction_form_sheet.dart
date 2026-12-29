@@ -158,7 +158,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
               onTrailingTap: isEdit ? _delete : null,
             ),
 
-            // Scrollable Form Body
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -170,7 +169,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Segmented Type Tabs
                     AppSegmentedTabs<String>(
                       height: 48,
                       borderRadius: 99,
@@ -206,8 +204,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       ],
                     ),
                     const SizedBox(height: 12),
-
-                    // Amount Card + Collapsible Numeric Keypad
                     FormAmountCard(
                       formattedAmount:
                           FormAmountHelper.format(_amountText, currency),
@@ -240,8 +236,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       ),
                     ),
                     const SizedBox(height: 12),
-
-                    // Category Quick Grid Card (Expense / Income)
                     if (_txType != 'transfer') ...[
                       FormCategorySectionCard(
                         categories: categories,
@@ -253,7 +247,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       const SizedBox(height: 12),
                     ],
 
-                    // Date Row Card
                     FormSelectorRowCard(
                       icon: Icons.calendar_month_rounded,
                       iconColor: typeColor,
@@ -263,8 +256,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       onTap: _pickDate,
                     ),
                     const SizedBox(height: 12),
-
-                    // Wallet / Payment Method Row Card
                     FormSelectorRowCard(
                       icon: selectedWallet != null
                           ? appIconFromCode(selectedWallet.wallet.iconCodePoint)
@@ -318,8 +309,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       ),
                     ],
                     const SizedBox(height: 12),
-
-                    // Notes Card
                     FormTextFieldCard(
                       controller: _noteCtrl,
                       label: 'Notes (Optional)',
@@ -327,8 +316,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       leadingIcon: Icons.notes_rounded,
                     ),
                     const SizedBox(height: 16),
-
-                    // Primary Save Button
                     FormPrimaryButton(
                       label: isEdit ? 'Update Transaction' : 'Save Transaction',
                       color: typeColor,

@@ -125,25 +125,47 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     final colors = context.appColors;
 
     return catsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      loading: () => const Center(
+        child: CircularProgressIndicator(semanticsLabel: 'Loading categories'),
+      ),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Could not load categories: $e. Tap + above to add a category.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.expense),
+          ),
+        ),
+      ),
       data: (cats) {
         if (cats.isEmpty) {
           return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.category_outlined,
-                  size: 44,
-                  color: colors.mutedText,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'No $type categories yet',
-                  style: TextStyle(color: colors.mutedText),
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.category_outlined,
+                    size: 44,
+                    color: colors.mutedText,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'No $type categories yet',
+                    style: TextStyle(color: colors.mutedText),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap + in the top bar to create a new $type category',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.mutedText,
+                        ),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -168,6 +190,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 trailing: IconButton(
+                  tooltip: 'Remove category',
                   icon: Icon(
                     Icons.delete_outline_rounded,
                     color: colors.mutedText,

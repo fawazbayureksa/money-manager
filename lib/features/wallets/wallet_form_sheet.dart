@@ -98,7 +98,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
               onBack: () => Navigator.pop(context),
             ),
 
-            // Scrollable Form Body
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -112,7 +111,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Wallet Name Card with live icon & color preview
                       FormTextFieldCard(
                         controller: _nameCtrl,
                         label: 'Wallet Name',
@@ -134,8 +132,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         },
                       ),
                       const SizedBox(height: 12),
-
-                      // Initial Balance Card + Collapsible Numeric Keypad
                       FormAmountCard(
                         label: 'Initial Balance',
                         formattedAmount:
@@ -176,8 +172,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         ),
                       ),
                       const SizedBox(height: 12),
-
-                      // Wallet Type Selector Card
                       _WalletTypeSectionCard(
                         types: _walletTypes,
                         selectedType: _walletType,
@@ -191,8 +185,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         }),
                       ),
                       const SizedBox(height: 12),
-
-                      // Optional Savings Goal Section (only for 'savings' wallets in Full Mode)
                       if (flags.enableSavingsGoals &&
                           _walletType == 'savings') ...[
                         _SavingsGoalFormSection(
@@ -235,14 +227,11 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                         const SizedBox(height: 12),
                       ],
 
-                      // Color Selector Card
                       _ColorSectionCard(
                         selectedColorValue: _colorValue,
                         onSelect: (val) => setState(() => _colorValue = val),
                       ),
                       const SizedBox(height: 12),
-
-                      // Icon Selector Card
                       _IconSectionCard(
                         selectedIconCodePoint: _iconCodePoint,
                         accentColor: accentColor,
@@ -250,8 +239,6 @@ class _WalletFormSheetState extends ConsumerState<WalletFormSheet> {
                             setState(() => _iconCodePoint = codePoint),
                       ),
                       const SizedBox(height: 16),
-
-                      // Primary Save Button
                       FormPrimaryButton(
                         label: isEdit ? 'Update Wallet' : 'Save Wallet',
                         color: accentColor,
@@ -447,38 +434,48 @@ class _ColorSectionCard extends StatelessWidget {
             children: kSwatchColors.map((c) {
               final val = c.toARGB32();
               final selected = selectedColorValue == val;
+              final checkColor = c.computeLuminance() > 0.179
+                  ? const Color(0xFF0F141E)
+                  : Colors.white;
               return GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () => onSelect(val),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: selected
-                        ? Border.all(
-                            color: colors.surfaceCard,
-                            width: 2.5,
-                          )
-                        : null,
-                    boxShadow: selected
-                        ? [
-                            BoxShadow(
-                              color: c.withValues(alpha: 0.45),
-                              blurRadius: 0,
-                              spreadRadius: 2,
-                            ),
-                          ]
-                        : null,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: colors.surfaceCard,
+                                width: 2.5,
+                              )
+                            : null,
+                        boxShadow: selected
+                            ? [
+                                BoxShadow(
+                                  color: c.withValues(alpha: 0.45),
+                                  blurRadius: 0,
+                                  spreadRadius: 2,
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: selected
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: checkColor,
+                            )
+                          : null,
+                    ),
                   ),
-                  child: selected
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        )
-                      : null,
                 ),
               );
             }).toList(),
@@ -596,12 +593,11 @@ class _SavingsGoalFormSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasAmount = targetAmountText != '0';
     final displayAmount = (!hasAmount && !isKeypadOpen)
         ? 'Not set'
         : FormAmountHelper.format(targetAmountText, currency);
-    final errorFg = isDark ? colors.expense : const Color(0xFFBE123C);
+    final errorFg = colors.expense;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),

@@ -60,6 +60,7 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SettingsScreen()),
@@ -69,8 +70,19 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
         ],
       ),
       body: walletsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Loading wallets'),
+        ),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Could not load wallets: $e. Tap + above to create a wallet or restore a backup in Settings.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.expense),
+            ),
+          ),
+        ),
         data: (items) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
@@ -109,8 +121,8 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
+                              minWidth: 44,
+                              minHeight: 44,
                             ),
                             onPressed: () {
                               setState(() => _hideValues = !_hideValues);
@@ -138,7 +150,33 @@ class _WalletsScreenState extends ConsumerState<WalletsScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              ...items.map((item) => _WalletCard(
+              if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 44,
+                        color: colors.mutedText,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'No active wallets yet',
+                        style: TextStyle(color: colors.mutedText),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tap + in the top bar to add your first wallet',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: colors.mutedText,
+                            ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ...items.map((item) => _WalletCard(
                     item: item,
                     currency: currency,
                     hideValues: _hideValues,

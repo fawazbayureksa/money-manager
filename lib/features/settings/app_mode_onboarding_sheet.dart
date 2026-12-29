@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Guided two-step hint shown on first install (and accessible from Settings)
-/// explaining that Simple (Lite) Mode is active by default and letting the user
-/// choose between Simple Mode and Full Mode.
+/// Two-step onboarding sheet introducing Simple (Lite) Mode vs Full Mode.
 class AppModeOnboardingSheet extends ConsumerStatefulWidget {
   const AppModeOnboardingSheet({
     super.key,
@@ -41,8 +39,7 @@ class _AppModeOnboardingSheetState
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final badgeFg = isDark ? colors.income : const Color(0xFF0F766E);
+    final badgeFg = colors.income;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -55,7 +52,6 @@ class _AppModeOnboardingSheetState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Step progress indicator
               Row(
                 children: [
                   Text(

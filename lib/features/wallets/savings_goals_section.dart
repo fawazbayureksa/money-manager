@@ -261,7 +261,6 @@ class SavingsGoalStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     late final IconData icon;
     late final String label;
@@ -273,7 +272,7 @@ class SavingsGoalStatusBadge extends StatelessWidget {
       icon = Icons.check_circle_outline_rounded;
       label = 'Goal reached';
       bg = colors.incomeSoft;
-      fg = isDark ? colors.income : const Color(0xFF0F766E);
+      fg = colors.income;
     } else {
       final days = item.daysRemaining;
       if (days == null) return const SizedBox.shrink();
@@ -282,17 +281,17 @@ class SavingsGoalStatusBadge extends StatelessWidget {
         icon = Icons.error_outline_rounded;
         label = 'Overdue by $overdue ${overdue == 1 ? 'day' : 'days'}';
         bg = colors.expenseSoft;
-        fg = isDark ? colors.expense : const Color(0xFFBE123C);
+        fg = colors.expense;
       } else if (days == 0) {
         icon = Icons.schedule_rounded;
         label = 'Due today';
         bg = colors.warningSoft;
-        fg = isDark ? colors.warning : const Color(0xFF92400E);
+        fg = colors.warning;
       } else if (days <= 7) {
         icon = Icons.schedule_rounded;
         label = '$days ${days == 1 ? 'day' : 'days'} left';
         bg = colors.warningSoft;
-        fg = isDark ? colors.warning : const Color(0xFF92400E);
+        fg = colors.warning;
       } else {
         icon = Icons.event_outlined;
         label = '$days days left';

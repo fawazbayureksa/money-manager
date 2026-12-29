@@ -209,7 +209,6 @@ class _AppShellState extends ConsumerState<AppShell>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Floating Pill Dock
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(
@@ -261,31 +260,33 @@ class _AppShellState extends ConsumerState<AppShell>
                 ),
               ),
               const SizedBox(width: 12),
-              // Detached Circular + FAB
-              Material(
-                color: colors.dockBackground,
-                shape: CircleBorder(
-                  side: BorderSide(color: colors.cardBorder),
-                ),
-                elevation: 4,
-                shadowColor: Colors.black.withValues(alpha: 0.14),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      showDragHandle: true,
-                      builder: (_) => const TransactionFormSheet(),
-                    );
-                  },
-                  child: SizedBox(
-                    width: 54,
-                    height: 54,
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 28,
-                      color: Theme.of(context).colorScheme.primary,
+              Tooltip(
+                message: 'Add Transaction',
+                child: Material(
+                  color: colors.dockBackground,
+                  shape: CircleBorder(
+                    side: BorderSide(color: colors.cardBorder),
+                  ),
+                  elevation: 4,
+                  shadowColor: Colors.black.withValues(alpha: 0.14),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => const TransactionFormSheet(),
+                      );
+                    },
+                    child: SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 28,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                 ),

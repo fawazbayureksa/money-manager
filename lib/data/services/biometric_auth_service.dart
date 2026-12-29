@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
-/// Wraps [LocalAuthentication] to check device capability and prompt for
-/// biometric or device-passcode authentication.
 class BiometricAuthService {
   BiometricAuthService({LocalAuthentication? auth})
       : _auth = auth ?? LocalAuthentication();

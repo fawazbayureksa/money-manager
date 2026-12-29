@@ -45,6 +45,7 @@ class _RecurringBillsScreenState extends ConsumerState<RecurringBillsScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SettingsScreen()),
@@ -84,27 +85,54 @@ class _RecurringBillsScreenState extends ConsumerState<RecurringBillsScreen> {
           ),
           Expanded(
             child: billsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              loading: () => const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading recurring bills',
+                ),
+              ),
+              error: (e, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Could not load recurring bills: $e. Tap + above to add a bill.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.expense),
+                  ),
+                ),
+              ),
               data: (bills) {
                 if (bills.isEmpty) {
                   return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.event_repeat_rounded,
-                          size: 46,
-                          color: colors.mutedText,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _showActive
-                              ? 'No upcoming recurring bills'
-                              : 'No paused bills',
-                          style: TextStyle(color: colors.mutedText),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.event_repeat_rounded,
+                            size: 46,
+                            color: colors.mutedText,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _showActive
+                                ? 'No upcoming recurring bills'
+                                : 'No paused bills',
+                            style: TextStyle(color: colors.mutedText),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _showActive
+                                ? 'Tap + in the top bar to schedule your first recurring bill'
+                                : 'Pause an active bill from its menu to see it here',
+                            textAlign: TextAlign.center,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: colors.mutedText,
+                                    ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -345,8 +373,8 @@ class _BillCard extends StatelessWidget {
                       ),
                     ],
                     child: Container(
-                      width: 38,
-                      height: 38,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: colors.canvas,
                         borderRadius: BorderRadius.circular(12),

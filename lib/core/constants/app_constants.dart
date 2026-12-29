@@ -46,13 +46,11 @@ const List<Color> kSwatchColors = [
 ];
 
 const List<IconData> kAppIcons = [
-  // Wallets
   Icons.account_balance_wallet_rounded,
   Icons.account_balance_rounded,
   Icons.smartphone_rounded,
   Icons.savings_rounded,
   Icons.credit_card_rounded,
-  // Expenses
   Icons.restaurant_rounded,
   Icons.coffee_rounded,
   Icons.directions_car_rounded,
@@ -67,7 +65,6 @@ const List<IconData> kAppIcons = [
   Icons.fitness_center_rounded,
   Icons.bolt_rounded,
   Icons.wifi_rounded,
-  // Income
   Icons.payments_rounded,
   Icons.work_rounded,
   Icons.card_giftcard_rounded,
@@ -76,8 +73,7 @@ const List<IconData> kAppIcons = [
   Icons.more_horiz_rounded,
 ];
 
-/// Resolves a stored [codePoint] to a compile-time constant [IconData]
-/// so Flutter icon tree-shaking works safely in release builds.
+/// Maps a stored [codePoint] to a constant [IconData] for release icon tree-shaking.
 IconData appIconFromCode(int codePoint) {
   for (final icon in kAppIcons) {
     if (icon.codePoint == codePoint) return icon;

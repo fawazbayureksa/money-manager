@@ -13,7 +13,6 @@ class BackupService {
 
   final AppDatabase db;
 
-  /// Builds the formatted JSON backup payload for all local data.
   Future<String> buildBackupJson() async {
     final walletsList = await db.select(db.wallets).get();
     final categoriesList = await db.select(db.categories).get();
@@ -101,21 +100,17 @@ class BackupService {
     return file;
   }
 
-  /// Returns true when the app has permission to write to user-selected
-  /// external storage folders.
   static Future<bool> hasStoragePermission() async {
     if (!Platform.isAndroid) return true;
     final manageStatus = await Permission.manageExternalStorage.status;
     if (manageStatus.isGranted) return true;
-    // On Android 10 and below (API < 30), manageExternalStorage is restricted;
-    // fall back to legacy storage permission.
+    // Android 10 and below (API < 30) restrict manageExternalStorage; use legacy storage.
     if (manageStatus.isRestricted) {
       return Permission.storage.isGranted;
     }
     return false;
   }
 
-  /// Requests permission to write to user-selected external storage folders.
   static Future<bool> requestStoragePermission() async {
     if (!Platform.isAndroid) return true;
     final manageStatus = await Permission.manageExternalStorage.status;
@@ -130,9 +125,7 @@ class BackupService {
     return requested.isGranted;
   }
 
-  /// Resolves the default directory for automatic daily backups.
-  /// Prefers the platform Downloads directory when available, otherwise falls
-  /// back to an app-local `backups` folder.
+  /// Prefers Downloads/RexxflowBackups; falls back to app documents.
   Future<Directory> resolveDefaultBackupDirectory() async {
     final downloads = await getDownloadsDirectory();
     if (downloads != null) {

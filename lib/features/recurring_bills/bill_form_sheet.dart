@@ -110,7 +110,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                 onTrailingTap: isEdit ? _delete : null,
               ),
 
-              // Scrollable Form Body
               Flexible(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
@@ -122,7 +121,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Frequency Segmented Tabs (text-only to avoid icon clutter)
                       AppSegmentedTabs<BillFrequency>(
                         height: 46,
                         borderRadius: 99,
@@ -138,8 +136,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                         }).toList(),
                       ),
                       const SizedBox(height: 12),
-
-                      // Amount Card + Collapsible Numeric Keypad
                       FormAmountCard(
                         formattedAmount:
                             FormAmountHelper.format(_amountText, currency),
@@ -173,8 +169,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                         ),
                       ),
                       const SizedBox(height: 12),
-
-                      // Bill Title Card
                       FormTextFieldCard(
                         controller: _titleCtrl,
                         label: 'Bill Title',
@@ -185,8 +179,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                             : null,
                       ),
                       const SizedBox(height: 12),
-
-                      // Category Quick Grid Card
                       FormCategorySectionCard(
                         categories: categories,
                         selectedCategoryId: _categoryId,
@@ -195,8 +187,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                         onSeeAll: () => _openCategoryPicker(categories),
                       ),
                       const SizedBox(height: 12),
-
-                      // Next Due Date Row Card
                       FormSelectorRowCard(
                         label: 'Next Due Date',
                         value: DateFormat('EEE, d MMM yyyy')
@@ -204,8 +194,6 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                         onTap: _pickDate,
                       ),
                       const SizedBox(height: 12),
-
-                      // Pay From Wallet Row Card
                       FormSelectorRowCard(
                         label: 'Pay From Wallet',
                         value: selectedWallet?.wallet.name ?? 'Select wallet',
@@ -218,16 +206,12 @@ class _BillFormSheetState extends ConsumerState<BillFormSheet> {
                         ),
                       ),
                       const SizedBox(height: 12),
-
-                      // Notes Card
                       FormTextFieldCard(
                         controller: _noteCtrl,
                         label: 'Notes (Optional)',
                         hintText: 'Account number, reminder, etc.',
                       ),
                       const SizedBox(height: 16),
-
-                      // Primary Save Button
                       FormPrimaryButton(
                         label: isEdit ? 'Save Changes' : 'Create Bill',
                         color: accentColor,

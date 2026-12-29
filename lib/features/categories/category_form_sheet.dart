@@ -114,19 +114,27 @@ class _CategoryFormSheetState extends ConsumerState<CategoryFormSheet> {
                   final val = c.toARGB32();
                   final selected = _colorValue == val;
                   return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _colorValue = val),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: selected
-                            ? Border.all(
-                                color: Theme.of(context).colorScheme.primary,
-                                width: 3,
-                              )
-                            : null,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: selected
+                                ? Border.all(
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                    width: 3,
+                                  )
+                                : null,
+                          ),
+                        ),
                       ),
                     ),
                   );

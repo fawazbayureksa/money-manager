@@ -63,14 +63,12 @@ class AppDatabase extends _$AppDatabase {
     );
 
     final defaultCategories = [
-      // Expense
       ('Food', 'expense', Icons.restaurant_rounded.codePoint, 0xFFF97316, 0),
       ('Transport', 'expense', Icons.directions_car_rounded.codePoint, 0xFF2563EB, 1),
       ('Shopping', 'expense', Icons.shopping_bag_rounded.codePoint, 0xFF9333EA, 2),
       ('Bills', 'expense', Icons.receipt_long_rounded.codePoint, 0xFFE11D48, 3),
       ('Health', 'expense', Icons.medical_services_rounded.codePoint, 0xFF0891B2, 4),
       ('Entertainment', 'expense', Icons.movie_rounded.codePoint, 0xFFD97706, 5),
-      // Income
       ('Salary', 'income', Icons.payments_rounded.codePoint, 0xFF0D9488, 0),
       ('Bonus', 'income', Icons.trending_up_rounded.codePoint, 0xFF16A34A, 1),
       ('Gift', 'income', Icons.card_giftcard_rounded.codePoint, 0xFF4F46E5, 2),

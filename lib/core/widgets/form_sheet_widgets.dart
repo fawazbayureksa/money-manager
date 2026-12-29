@@ -54,14 +54,18 @@ class FormSheetHeader extends StatelessWidget {
     super.key,
     required this.title,
     required this.onBack,
+    this.backTooltip = 'Back',
     this.trailingIcon,
+    this.trailingTooltip,
     this.trailingColor,
     this.onTrailingTap,
   });
 
   final String title;
   final VoidCallback onBack;
+  final String backTooltip;
   final IconData? trailingIcon;
+  final String? trailingTooltip;
   final Color? trailingColor;
   final VoidCallback? onTrailingTap;
 
@@ -73,6 +77,7 @@ class FormSheetHeader extends StatelessWidget {
         children: [
           FormSheetCircleButton(
             icon: Icons.arrow_back_rounded,
+            tooltip: backTooltip,
             onTap: onBack,
           ),
           Expanded(
@@ -87,11 +92,12 @@ class FormSheetHeader extends StatelessWidget {
           if (trailingIcon != null && onTrailingTap != null)
             FormSheetCircleButton(
               icon: trailingIcon!,
+              tooltip: trailingTooltip ?? 'Delete',
               iconColor: trailingColor,
               onTap: onTrailingTap!,
             )
           else
-            const SizedBox(width: 40),
+            const SizedBox(width: 44),
         ],
       ),
     );
@@ -103,29 +109,33 @@ class FormSheetCircleButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.onTap,
+    this.tooltip,
     this.iconColor,
   });
 
   final IconData icon;
   final VoidCallback onTap;
+  final String? tooltip;
   final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Material(
+    final button = Material(
       color: colors.surfaceCard,
       shape: CircleBorder(side: BorderSide(color: colors.cardBorder)),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 40,
-          height: 40,
+          width: 44,
+          height: 44,
           child: Icon(icon, size: 20, color: iconColor),
         ),
       ),
     );
+    if (tooltip == null || tooltip!.isEmpty) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }
 
@@ -695,13 +705,16 @@ class FormPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fgColor = color.computeLuminance() > 0.179
+        ? const Color(0xFF0F141E)
+        : Colors.white;
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: FilledButton(
         style: FilledButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Colors.white,
+          foregroundColor: fgColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(99),
           ),

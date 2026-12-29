@@ -62,7 +62,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         bottom: false,
         child: CustomScrollView(
           slivers: [
-            // Top Header
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -118,7 +117,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
 
-            // Period Navigator + Net Cashflow Pill
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -132,21 +130,27 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       children: [
                         IconButton(
                           visualDensity: VisualDensity.compact,
+                          tooltip: 'Previous period',
                           icon: const Icon(Icons.chevron_left_rounded),
                           onPressed: () => setState(() {
                             _anchor = AppDateUtils.shiftAnchor(
                                 _period, _anchor, -1);
                           }),
                         ),
-                        Text(
-                          AppDateUtils.periodLabel(_period, _anchor),
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                        Flexible(
+                          child: Text(
+                            AppDateUtils.periodLabel(_period, _anchor),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
                         ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
+                          tooltip: 'Next period',
                           icon: const Icon(Icons.chevron_right_rounded),
                           onPressed: () => setState(() {
                             _anchor = AppDateUtils.shiftAnchor(
@@ -185,12 +189,41 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
 
-            // Donut Chart + Legend Card
             SliverToBoxAdapter(
               child: StreamBuilder<List<CategoryBreakdown>>(
                 stream: breakdownStream,
                 builder: (context, snap) {
-                  final items = snap.data ?? [];
+                  if (snap.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            'Could not load category breakdown. Try switching period above.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: colors.expense),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  if (!snap.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Card(
+                        child: SizedBox(
+                          height: 140,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              semanticsLabel: 'Loading category report',
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  final items = snap.data!;
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Column(
@@ -203,7 +236,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                     height: 140,
                                     child: Center(
                                       child: Text(
-                                        'No $_txType data for this period\n(Transfers are excluded)',
+                                        'No $_txType entries in this period.\nTap + below to add one or switch period above.',
                                         textAlign: TextAlign.center,
                                         style:
                                             TextStyle(color: colors.mutedText),
@@ -357,7 +390,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
 
-            // Monthly Budgets (Expense mode, Full Mode only)
             if (flags.enableBudgets && _txType == 'expense')
               SliverToBoxAdapter(
                 child: StreamBuilder<List<BudgetProgress>>(
@@ -373,11 +405,35 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ),
 
-            // Bar Chart + Filtered Transactions
             StreamBuilder<List<TransactionDetail>>(
               stream: txStream,
               builder: (context, snap) {
-                final txs = snap.data ?? [];
+                if (snap.hasError) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Center(
+                        child: Text(
+                          'Could not load filtered transactions.',
+                          style: TextStyle(color: colors.expense),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                if (!snap.hasData) {
+                  return const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading report transactions',
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                final txs = snap.data!;
                 final totalFiltered = txs.fold<int>(
                   0,
                   (sum, t) => sum + t.transaction.amountMinor,
